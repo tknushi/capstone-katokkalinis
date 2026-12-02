@@ -89,7 +89,7 @@ export default function Login() {
         return;
       }
 
-      const effectiveRole = normalizeModuleRole(result.user.role);
+      const effectiveRole = normalizeModuleRole("resident");
       await persistSessionUser(result.user, result.token || null, effectiveRole);
 
       if (rememberMe) {
@@ -99,7 +99,7 @@ export default function Login() {
       }
 
       // Register device push token with backend
-      registerDevicePushToken(effectiveRole, result.user.barangay_id || null).catch(() => { });
+      registerDevicePushToken("resident", result.user.barangay_id || null).catch(() => { });
 
       try {
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -107,15 +107,7 @@ export default function Login() {
         // Haptics fallback on unsupported platforms
       }
 
-      if (result.user.role === "vendor") {
-        router.replace("/vendor" as any);
-      } else if (result.user.role === "driver") {
-        router.replace("/driver/dashboard" as any);
-      } else if (result.user.role === "inspector") {
-        router.replace("/inspector/dashboard" as any);
-      } else {
-        router.replace("/dashboard" as any);
-      }
+      router.replace("/dashboard" as any);
     } catch (error: any) {
       console.error("LOGIN ERROR:", error);
       const targetUrl = getBaseApiUrl();

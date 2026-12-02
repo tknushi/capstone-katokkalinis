@@ -45,13 +45,7 @@ export default function Signup() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem("selectedRole")
-      .then((role) => {
-        if (role === "vendor") {
-          setSignupRole("vendor");
-        }
-      })
-      .catch(() => { });
+    setSignupRole("resident");
   }, []);
 
   // Phone Validation

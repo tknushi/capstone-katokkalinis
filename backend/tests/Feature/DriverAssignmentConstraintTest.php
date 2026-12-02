@@ -70,9 +70,6 @@ class DriverAssignmentConstraintTest extends TestCase
             'driver_id' => $driver->id,
         ])->assertStatus(422);
 
-        $upcomingDate = now('Asia/Manila')->addDay()->toDateString();
-        $nextDayDate = now('Asia/Manila')->addDays(2)->toDateString();
-
         // Assign an active route to Truck 1 / $driver
         $r1Res = $this->postJson('/api/collection-routes', [
             'route_name' => 'Morning Run',
@@ -82,7 +79,7 @@ class DriverAssignmentConstraintTest extends TestCase
             'start_location' => 'CLENRO Depot',
             'end_location' => 'Pagalungan Landfill',
             'collection_stops' => [['name' => 'Barangay 1', 'duration_minutes' => 20]],
-            'collection_date' => $upcomingDate,
+            'collection_date' => '2026-12-01',
             'start_time' => '07:00',
             'status' => 'ongoing',
         ]);
@@ -98,7 +95,7 @@ class DriverAssignmentConstraintTest extends TestCase
             'start_location' => 'CLENRO Depot',
             'end_location' => 'Pagalungan Landfill',
             'collection_stops' => [['name' => 'Barangay 1', 'duration_minutes' => 20]],
-            'collection_date' => $upcomingDate,
+            'collection_date' => '2026-12-01',
             'start_time' => '09:00',
             'status' => 'scheduled',
         ])->assertStatus(422);
@@ -121,7 +118,7 @@ class DriverAssignmentConstraintTest extends TestCase
             'start_location' => 'CLENRO Depot',
             'end_location' => 'Pagalungan Landfill',
             'collection_stops' => [['name' => 'Barangay 1', 'duration_minutes' => 20]],
-            'collection_date' => $nextDayDate,
+            'collection_date' => '2026-12-02',
             'start_time' => '07:00',
             'status' => 'scheduled',
         ])->assertStatus(201);

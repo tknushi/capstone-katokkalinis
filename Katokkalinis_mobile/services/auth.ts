@@ -273,8 +273,24 @@ export async function forgotPassword(
 | LOGOUT & SESSION INVALIDATION
 |--------------------------------------------------------------------------
 */
-import { SESSION_STORAGE_KEYS } from "./api";
-export const AUTH_KEYS = SESSION_STORAGE_KEYS;
+export const AUTH_KEYS = [
+  "katokkalinis_token",
+  "katokkalinis_user",
+  "authToken",
+  "userRole",
+  "userId",
+  "userName",
+  "userEmail",
+  "userBarangay",
+  "userBarangayId",
+  "userAddress",
+  "userContact",
+  "userReportsCount",
+  "selectedRole",
+  "rememberMe",
+  "userAvatar",
+  "driver_is_collecting",
+];
 
 export async function logoutUser(router: any): Promise<void> {
   try {

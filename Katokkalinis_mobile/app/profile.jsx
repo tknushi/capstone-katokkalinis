@@ -18,7 +18,6 @@ import {
 } from "react-native";
 import InitialsAvatar from "../components/InitialsAvatar";
 import ResidentHotbar from "../components/ResidentHotbar";
-import VendorHotbar from "../components/VendorHotbar";
 import { apiRequest } from "../services/api";
 import { logoutUser } from "../services/auth";
 import {
@@ -38,8 +37,7 @@ export default function Profile() {
   const params = useLocalSearchParams();
 
   // User & role info (populated strictly from authenticated /me API)
-  const initialRole = params?.role ? String(params.role) : "resident";
-  const [role, setRole] = useState(initialRole); // "resident" | "vendor"
+  const [role, setRole] = useState("resident");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [contactNumber, setContactNumber] = useState("");
@@ -164,9 +162,7 @@ export default function Profile() {
               : (res.user.roles?.[0]?.name || moduleRole);
           const finalRole = detectedRole === "vendor" ? "vendor" : "resident";
           setRole(finalRole);
-          if (detectedRole === "vendor" || detectedRole === "resident") {
-            await AsyncStorage.setItem("userRole", finalRole);
-          }
+          await AsyncStorage.setItem("userRole", finalRole);
 
           if (res.user.name) {
             setName(res.user.name);
@@ -1031,11 +1027,7 @@ export default function Profile() {
       </Modal>
 
       {/* BOTTOM NAVIGATION */}
-      {role === "vendor" ? (
-        <VendorHotbar activeTab="profile" />
-      ) : (
-        <ResidentHotbar activeTab="profile" />
-      )}
+      <ResidentHotbar activeTab="profile" />
     </View>
   );
 }

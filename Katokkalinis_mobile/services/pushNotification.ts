@@ -139,13 +139,12 @@ export async function triggerLocalNotification(
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   } catch {}
 
-  const currentRole = await AsyncStorage.getItem("userRole").catch(() => null);
   const notification = {
     id: Date.now(),
     title,
     message,
     type: (data?.type as string) || "advisory",
-    targetRoute: data?.target_route || getRouteForNotificationType(data?.type || "advisory", currentRole),
+    targetRoute: data?.target_route || getRouteForNotificationType(data?.type || "advisory"),
   };
 
   // Broadcast to all active listeners (e.g. RootLayout banner)
@@ -180,25 +179,20 @@ export async function fetchLatestBroadcast(): Promise<any> {
 /**
  * Handle notification tap and return deep-link route matching approved scope.
  */
-export function getRouteForNotificationType(type: string, userRole?: string | null): string {
-  const role = String(userRole || "").toLowerCase();
+export function getRouteForNotificationType(type: string): string {
   switch (type) {
     case "schedule":
-      if (role === "driver") return "/driver/map";
-      if (role === "resident" || role === "") return "/schedule";
-      return "/notifications";
+      return "/schedule";
     case "advisory":
       return "/notifications";
     case "inspection":
-      if (role === "inspector") return "/inspector/scan";
-      if (role === "vendor") return "/vendor/status";
-      return "/notifications";
+      return "/inspector/scan";
     case "announcement":
       return "/notifications";
     case "report_update":
-      return role === "resident" || role === "" ? "/report" : "/notifications";
+      return "/report";
     case "feedback_update":
-      return role === "resident" || role === "vendor" || role === "" ? "/feedback" : "/notifications";
+      return "/feedback";
     default:
       return "/notifications";
   }
@@ -275,13 +269,12 @@ export function startPushNotificationListener(
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
           } catch {}
 
-          const currentRole = await AsyncStorage.getItem("userRole").catch(() => null);
           onNotificationReceived({
             id: latest.id,
             title: latest.title || "KatokKalinis Advisory",
             message: latest.message || "",
             type: latest.type || "advisory",
-            targetRoute: getRouteForNotificationType(latest.type, currentRole),
+            targetRoute: getRouteForNotificationType(latest.type),
           });
         }
       }

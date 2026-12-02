@@ -136,10 +136,10 @@ const QUICK_ACTIONS = [
 
 export default function Dashboard() {
   const router = useRouter();
-  const [userName, setUserName] = useState("");
+  const [userName, setUserName] = useState("Jane Doe");
   const [avatarUri, setAvatarUri] = useState(null);
-  const [userLocation, setUserLocation] = useState("");
-  const [barangayId, setBarangayId] = useState(null);
+  const [userLocation, setUserLocation] = useState("Barangay 12, Cagayan de Oro");
+  const [barangayId, setBarangayId] = useState(12);
   const [searchQuery, setSearchQuery] = useState("");
 
   const [nextSchedule, setNextSchedule] = useState(null);
@@ -162,15 +162,13 @@ export default function Dashboard() {
         locStr = safeString(parsed.name || parsed.id, loc);
       }
     } catch {}
-    const cleanLoc = safeString(locStr, "");
-    if (!cleanLoc) return;
+    const cleanLoc = safeString(locStr, "Barangay 12");
     setUserLocation(
       cleanLoc.includes("Cagayan") ? cleanLoc : `${cleanLoc}, Cagayan de Oro`
     );
     const match = cleanLoc.match(/(\d+)/);
     if (match) {
-      const parsedId = parseInt(match[1], 10);
-      if (parsedId > 0) setBarangayId(parsedId);
+      setBarangayId(parseInt(match[1], 10) || 12);
     }
   }, []);
 
@@ -178,23 +176,22 @@ export default function Dashboard() {
     try {
       const cached = await getCachedScopedProfile("resident");
       if (cached) {
-        if (cached.name) setUserName(safeString(cached.name, ""));
+        if (cached.name) setUserName(safeString(cached.name, "Jane Doe"));
         setAvatarUri(cached.avatarUri ?? null);
-        if (cached.barangayId) setBarangayId(cached.barangayId);
         if (cached.barangayName || cached.address) {
           applyLocationString(cached.barangayName || cached.address);
         }
       } else {
         const name = await AsyncStorage.getItem("userName");
         const loc = await AsyncStorage.getItem("userBarangay");
-        if (name) setUserName(safeString(name, ""));
+        if (name) setUserName(safeString(name, "Jane Doe"));
         if (loc) applyLocationString(loc);
         setAvatarUri(null);
       }
 
       const live = await fetchScopedProfile("resident");
       if (live.success && live.snapshot) {
-        if (live.snapshot.name) setUserName(safeString(live.snapshot.name, ""));
+        if (live.snapshot.name) setUserName(safeString(live.snapshot.name, "Jane Doe"));
         setAvatarUri(live.snapshot.avatarUri ?? null);
         if (live.snapshot.barangayId) {
           setBarangayId(live.snapshot.barangayId);
@@ -244,16 +241,14 @@ export default function Dashboard() {
     loadScheduleData();
   }, [loadScheduleData]);
 
-  useFocusEffect(
-    useCallback(() => {
-      const timer = setInterval(() => {
-        if (AppState.currentState === "active") {
-          loadScheduleData(true);
-        }
-      }, 45000);
-      return () => clearInterval(timer);
-    }, [loadScheduleData])
-  );
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") {
+        loadScheduleData(true);
+      }
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [loadScheduleData]);
 
   useEffect(() => {
     const dateVal = nextSchedule?.collection_date || nextSchedule?.date;
@@ -340,14 +335,10 @@ export default function Dashboard() {
   ).toLowerCase();
 
   const scheduleStatusLabel =
-    scheduleStatusRaw === "in_progress" || scheduleStatusRaw === "ongoing"
-      ? "ONGOING"
+    scheduleStatusRaw === "in_progress"
+      ? "IN PROGRESS"
       : scheduleStatusRaw === "completed"
       ? "COMPLETED"
-      : scheduleStatusRaw === "delayed"
-      ? "DELAYED"
-      : scheduleStatusRaw === "rescheduled"
-      ? "RESCHEDULED"
       : "SCHEDULED";
 
   useEffect(() => {

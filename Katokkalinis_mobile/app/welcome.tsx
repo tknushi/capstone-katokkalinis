@@ -146,7 +146,7 @@ export default function WelcomeScreen() {
                 </View>
               </View>
               <Text style={styles.cardDescription}>
-                Access truck driver collection schedules, active routes, and capacity monitoring.
+                Access vendor stall QR compliance, driver collection runs, or conduct sanitary market inspections.
               </Text>
             </View>
           </LinearGradient>

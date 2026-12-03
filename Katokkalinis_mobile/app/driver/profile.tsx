@@ -19,6 +19,7 @@ import InitialsAvatar from "../../components/InitialsAvatar";
 import DriverHotbar from "../../components/DriverHotbar";
 import KatokLogo from "../../components/KatokLogo";
 import LocationDropdownPicker from "../../components/LocationDropdownPicker";
+import { getStoredAuthToken } from "../../services/api";
 import { logoutUser } from "../../services/auth";
 import {
   AssignedTruckInfo,
@@ -88,8 +89,22 @@ export default function DriverProfile() {
   // Collection records directly populated from real driver logs
   const [collectionHistory, setCollectionHistory] = useState<CollectionRecord[]>([]);
 
+  const notifyUser = (title: string, message: string) => {
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined") window.alert(`${title}: ${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
   const loadProfileData = useCallback(async () => {
     try {
+      const token = await getStoredAuthToken();
+      if (!token) {
+        router.replace("/driver/login" as any);
+        return;
+      }
+
       const storedId = await AsyncStorage.getItem("userId");
       if (storedId) setDriverId(`DRV-${storedId}`);
 
@@ -367,12 +382,12 @@ export default function DriverProfile() {
         setLicenseNumber(editLicense.trim());
         setShiftSchedule(editShift.trim());
         setEditModalVisible(false);
-        Alert.alert("Profile Saved", "Your driver profile details have been saved permanently.");
+        notifyUser("Profile Saved", "Your driver profile details have been saved permanently.");
       } else {
-        Alert.alert("Update Failed", res.message || "Could not save driver profile.");
+        notifyUser("Update Failed", res.message || "Could not save driver profile.");
       }
     } catch (err: any) {
-      Alert.alert("Error", err?.message || "An error occurred while updating profile.");
+      notifyUser("Error", err?.message || "An error occurred while updating profile.");
     } finally {
       setSavingProfile(false);
     }
@@ -403,9 +418,9 @@ export default function DriverProfile() {
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
-        Alert.alert("Password Updated", res.message || "Your driver password has been updated.");
+        notifyUser("Password Updated", res.message || "Your driver password has been updated.");
       } else {
-        Alert.alert("Update Failed", res.message || "Could not change password.");
+        notifyUser("Update Failed", res.message || "Could not change password.");
       }
     } finally {
       setSavingPassword(false);

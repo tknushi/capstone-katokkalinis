@@ -248,7 +248,7 @@ function normalizeScheduleOrRouteItem(raw, fallbackBarangayName) {
 export default function Schedule() {
   const router = useRouter();
 
-  const [selectedBarangay, setSelectedBarangay] = useState(BARANGAYS_1_TO_40[11]); // Barangay 12
+  const [selectedBarangay, setSelectedBarangay] = useState(BARANGAYS_1_TO_40[0]);
   const [viewMode, setViewMode] = useState("routes"); // "routes" | "days" | "date"
   const [statusFilter, setStatusFilter] = useState("all");
   const [schedules, setSchedules] = useState([]);
@@ -258,8 +258,8 @@ export default function Schedule() {
   const [refreshing, setRefreshing] = useState(false);
   const [reminderActive, setReminderActive] = useState(false);
 
-  const selectedBarangayName = extractBarangayName(selectedBarangay, "Barangay 12");
-  const selectedBarangayId = Number(selectedBarangay?.id) || 12;
+  const selectedBarangayName = extractBarangayName(selectedBarangay, "Unassigned Barangay");
+  const selectedBarangayId = Number(selectedBarangay?.id) || 1;
 
   useEffect(() => {
     const initBarangay = async () => {

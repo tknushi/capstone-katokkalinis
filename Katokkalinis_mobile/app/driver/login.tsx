@@ -227,9 +227,9 @@ export default function DriverLogin() {
 
             <TouchableOpacity
               onPress={() =>
-                Alert.alert(
+                showError(
                   "Password Help",
-                  "Please contact your dispatch supervisor to reset officer password."
+                  "Please contact your Super Admin or dispatch supervisor to reset your driver password."
                 )
               }
             >

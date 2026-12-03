@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import InitialsAvatar from "../components/InitialsAvatar";
 import ResidentHotbar from "../components/ResidentHotbar";
-import { apiRequest } from "../services/api";
+import { apiRequest, getStoredAuthToken } from "../services/api";
 import { logoutUser } from "../services/auth";
 import {
   fetchScopedProfile,
@@ -85,11 +85,23 @@ export default function Profile() {
   const [pushNotifs, setPushNotifs] = useState(true);
   const [inspectionAlerts, setInspectionAlerts] = useState(true);
 
+  const notifyUser = (title, message) => {
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined") window.alert(`${title}: ${message}`);
+    } else {
+      Alert.alert(title, message);
+    }
+  };
+
   const loadProfile = useCallback(async () => {
     try {
-      const storedRole = await AsyncStorage.getItem("userRole");
-      const effectiveRole = params?.role ? String(params.role) : (storedRole || "resident");
-      const moduleRole = effectiveRole === "vendor" ? "vendor" : "resident";
+      const token = await getStoredAuthToken();
+      if (!token) {
+        router.replace("/login");
+        return;
+      }
+
+      const moduleRole = "resident";
       setRole(moduleRole);
 
       const storedId = await AsyncStorage.getItem("userId");
@@ -257,13 +269,13 @@ export default function Profile() {
         setName(editName.trim());
         setContactNumber(editContact.trim());
         setAddress(editAddress.trim());
-        Alert.alert("Success", "Profile updated and saved to the database.");
+        notifyUser("Success", "Profile updated and saved to the database.");
         setEditModalVisible(false);
       } else {
-        Alert.alert("Error", res?.message || "Could not update profile.");
+        notifyUser("Error", res?.message || "Could not update profile.");
       }
     } catch (error) {
-      Alert.alert("Error", error?.message || "An error occurred.");
+      notifyUser("Error", error?.message || "An error occurred.");
     } finally {
       setSavingProfile(false);
     }
@@ -297,16 +309,16 @@ export default function Profile() {
       });
 
       if (res && res.success) {
-        Alert.alert("Success", "Password changed successfully.");
+        notifyUser("Success", "Password changed successfully.");
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
         setSecurityModalVisible(false);
       } else {
-        Alert.alert("Error", res?.message || "Failed to change password.");
+        notifyUser("Error", res?.message || "Failed to change password.");
       }
     } catch (error) {
-      Alert.alert("Error", error?.message || "An error occurred.");
+      notifyUser("Error", error?.message || "An error occurred.");
     } finally {
       setChangingPass(false);
     }

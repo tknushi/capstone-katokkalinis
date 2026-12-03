@@ -211,7 +211,15 @@ export default function DriverActiveCollectionScreen() {
         });
         await loadActiveData(true);
       } else {
-        Alert.alert("Update Failed", res.message || "Could not update garbage capacity.");
+        setBanner({
+          visible: true,
+          title: "Update Failed",
+          message: res.message || "Could not update garbage capacity.",
+          type: "warning",
+        });
+        if (Platform.OS !== "web") {
+          Alert.alert("Update Failed", res.message || "Could not update garbage capacity.");
+        }
       }
     } finally {
       setSavingCapacity(false);
@@ -234,7 +242,15 @@ export default function DriverActiveCollectionScreen() {
           setBanner({ visible: true, title: "Collection Started", message: "Route is now IN PROGRESS.", type: "success" });
           await loadActiveData(true);
         } else {
-          Alert.alert("Error", startRes.message || "Could not start route.");
+          setBanner({
+            visible: true,
+            title: "Error",
+            message: startRes.message || "Could not start route.",
+            type: "warning",
+          });
+          if (Platform.OS !== "web") {
+            Alert.alert("Error", startRes.message || "Could not start route.");
+          }
         }
         return;
       }
@@ -257,7 +273,15 @@ export default function DriverActiveCollectionScreen() {
           });
           await loadActiveData(true);
         } else {
-          Alert.alert("Error", res.message || "Could not update stop status.");
+          setBanner({
+            visible: true,
+            title: "Error",
+            message: res.message || "Could not update stop status.",
+            type: "warning",
+          });
+          if (Platform.OS !== "web") {
+            Alert.alert("Error", res.message || "Could not update stop status.");
+          }
         }
       } else {
         const res = await updateDriverRouteProgress(Number(activeRoute.id), {

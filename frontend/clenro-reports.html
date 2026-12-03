@@ -1537,14 +1537,7 @@
                                         style="display:block; font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:4px;">Assigned
                                         Truck / Hauler</label>
                                     <select id="log-pickup-hauler" class="filter-select">
-                                        <option value="IPM CDO Urban Haulers (Compactor TRK-01)">IPM CDO Urban Haulers
-                                            (Compactor TRK-01)</option>
-                                        <option value="CLENRO In-House Fleet (Compactor TRK-02)">CLENRO In-House Fleet
-                                            (Compactor TRK-02)</option>
-                                        <option value="CLENRO Sector Mini-Dump (TRK-03)">CLENRO Sector Mini-Dump
-                                            (TRK-03)</option>
-                                        <option value="Market Arm-Roll Hooklift (TRK-04)">Market Arm-Roll Hooklift
-                                            (TRK-04)</option>
+                                        <option value="">Loading registered vehicles...</option>
                                     </select>
                                 </div>
                                 <div
@@ -2870,21 +2863,14 @@
             const defaultTime = existingApplied ? existingApplied.time : '08:00';
             const defaultAction = dss.priority === 'critical' ? 'relief_night_sweep' : (dss.priority === 'high' ? 'upgrade_4x_week' : 'reschedule_window');
 
-            let roster = [];
-            try { roster = JSON.parse(localStorage.getItem('clenro_trucks_roster') || '[]'); } catch (e) { }
-            if (!roster.length) {
-                roster = [
-                    { truck_number: 'TRK-01', plate_number: 'KAL-101', truck_type: 'Compactor Truck (16T Heavy)' },
-                    { truck_number: 'TRK-02', plate_number: 'KAL-102', truck_type: 'Compactor Truck (16T Heavy)' },
-                    { truck_number: 'TRK-03', plate_number: 'KAL-103', truck_type: 'Mini Dump Truck (4T Feeder)' },
-                    { truck_number: 'TRK-04', plate_number: 'KAL-104', truck_type: 'Arm-Roll Hook Lift' }
-                ];
-            }
-            const truckOptionsHtml = roster.map((t) => {
-                const val = `${t.truck_number} (${t.plate_number})`;
-                const sel = existingApplied && existingApplied.truck === val ? 'selected' : '';
-                return `<option value="${escapeHtml(val)}" ${sel}>${escapeHtml(t.truck_number)} · ${escapeHtml(t.plate_number)} (${escapeHtml((t.truck_type || 'Compactor').split(' (')[0])})</option>`;
-            }).join('');
+            const roster = Array.isArray(window.__liveFleetTrucks) ? window.__liveFleetTrucks : [];
+            const truckOptionsHtml = roster.length
+                ? roster.map((t) => {
+                    const val = `${t.truck_number}${t.plate_number ? ` (${t.plate_number})` : ''}`;
+                    const sel = existingApplied && existingApplied.truck === val ? 'selected' : '';
+                    return `<option value="${escapeHtml(val)}" data-truck-id="${t.id || ''}" ${sel}>${escapeHtml(t.truck_number)} · ${escapeHtml(t.plate_number || '--')} (${escapeHtml(t.truck_type || 'Vehicle')})</option>`;
+                }).join('')
+                : '<option value="">No registered vehicles available in database</option>';
 
             const safeLocArg = escapeHtml(row.location_zone).replace(/'/g, "\\'");
 
@@ -3070,12 +3056,16 @@
 
             try {
                 if (typeof apiRequest === 'function') {
-                    apiRequest('/schedules', 'POST', {
+                    const matchedTruck = (window.__liveFleetTrucks || []).find(
+                        (t) => `${t.truck_number}${t.plate_number ? ` (${t.plate_number})` : ''}` === truckVal
+                    );
+                    apiRequest('/collection-routes', 'POST', {
                         barangay_id: brgyId,
-                        date: dateVal,
-                        pickup_time: timeVal,
+                        truck_id: matchedTruck ? matchedTruck.id : undefined,
+                        collection_date: dateVal,
+                        start_time: timeVal,
+                        collection_stops: [{ name: locName }],
                         status: 'scheduled',
-                        active: true,
                         notes: `[CLENRO Historical Data] ${actionShort} · ${truckVal}`
                     }).catch(() => { });
                 }
@@ -3275,7 +3265,28 @@
         // Quiet Cross-Module Sync (Merges Monitor Truck & Mobile Driver Weights)
         // Never displays "Live Backend" badge & never overwrites 80-barangay baseline
         // =========================================================================
+        async function loadLiveFleetTrucks() {
+            try {
+                if (typeof apiRequest !== 'function') return;
+                const res = await apiRequest('/trucks', 'GET');
+                const trucks = Array.isArray(res?.trucks) ? res.trucks : [];
+                window.__liveFleetTrucks = trucks;
+                const haulerSelect = document.getElementById('log-pickup-hauler');
+                if (haulerSelect) {
+                    haulerSelect.innerHTML = trucks.length
+                        ? trucks.map((t) => {
+                            const label = `${t.truck_number}${t.plate_number ? ` (${t.plate_number})` : ''} — ${t.truck_type || 'Vehicle'}`;
+                            return `<option value="${escapeHtml(label)}">${escapeHtml(label)}</option>`;
+                        }).join('')
+                        : '<option value="">No registered vehicles available</option>';
+                }
+            } catch (e) {
+                window.__liveFleetTrucks = [];
+            }
+        }
+
         async function syncFieldLogsQuietly() {
+            loadLiveFleetTrucks();
             try {
                 if (typeof apiRequest !== 'function') return;
                 const json = await apiRequest('/clenro/pileup-reports?per_page=1000');

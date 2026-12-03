@@ -136,6 +136,7 @@ export default function Dashboard() {
   const [nextSchedule, setNextSchedule] = useState(null);
   const [countdownText, setCountdownText] = useState("Upcoming");
   const [loadingSchedule, setLoadingSchedule] = useState(false);
+  const [scheduleError, setScheduleError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [topBanner, setTopBanner] = useState({
     visible: false,
@@ -167,6 +168,11 @@ export default function Dashboard() {
 
   const loadUserData = useCallback(async () => {
     try {
+      const token = await getStoredAuthToken();
+      if (!token) {
+        router.replace("/login");
+        return;
+      }
       const cached = await getCachedScopedProfile("resident");
       if (cached) {
         if (cached.name) setUserName(safeString(cached.name, ""));
@@ -203,6 +209,7 @@ export default function Dashboard() {
     async (isSilent = false) => {
       try {
         if (!isSilent) setLoadingSchedule(true);
+        setScheduleError(null);
         const res = await fetchNextSchedule(barangayId, userLocation);
         if (res && res.success && res.schedule) {
           setNextSchedule(res.schedule);
@@ -215,8 +222,9 @@ export default function Dashboard() {
         }
       } catch (e) {
         console.warn("Could not fetch remote schedule:", e);
+        setScheduleError("Unable to load schedule. Pull to refresh to try again.");
         setNextSchedule(null);
-        setCountdownText("No schedule set");
+        setCountdownText("Unavailable");
       } finally {
         if (!isSilent) setLoadingSchedule(false);
         setRefreshing(false);
@@ -451,6 +459,40 @@ export default function Dashboard() {
             </TouchableOpacity>
           )}
         </View>
+
+        {/* API ERROR + RETRY BANNER */}
+        {scheduleError ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              backgroundColor: "#FEF2F2",
+              borderWidth: 1,
+              borderColor: "#FECACA",
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              marginBottom: 12,
+              gap: 8,
+            }}
+          >
+            <Text style={{ flex: 1, fontSize: 12, color: "#B91C1C", fontWeight: "600" }}>
+              {scheduleError}
+            </Text>
+            <TouchableOpacity
+              onPress={() => loadScheduleData(false)}
+              style={{
+                backgroundColor: "#DC2626",
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: 8,
+              }}
+            >
+              <Text style={{ color: "#FFFFFF", fontSize: 11.5, fontWeight: "700" }}>Retry</Text>
+            </TouchableOpacity>
+          </View>
+        ) : null}
 
         {/* 4. MAIN HERO CARD: NEXT COLLECTION WITH SCHEDULED WINDOW */}
         <TouchableOpacity

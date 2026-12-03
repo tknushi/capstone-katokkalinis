@@ -168,8 +168,14 @@ export default function DriverRouteMapScreen() {
   const leafletHtml = useMemo(() => {
     if (!coords) return null;
     const safeBarangay = JSON.stringify(barangayLabel);
-    const safeStart = JSON.stringify(activeRoute?.start_location || "CLENRO Central Depot");
-    const safeEnd = JSON.stringify(activeRoute?.end_location || "Sanitary Landfill (Pagalungan)");
+    const safeStart = JSON.stringify(activeRoute?.start_location || "Start Depot");
+    const safeEnd = JSON.stringify(activeRoute?.end_location || "Disposal Destination");
+    const startLat = Number(activeRoute?.start_coordinates?.latitude);
+    const startLng = Number(activeRoute?.start_coordinates?.longitude);
+    const endLat = Number(activeRoute?.end_coordinates?.latitude);
+    const endLng = Number(activeRoute?.end_coordinates?.longitude);
+    const hasDepot = Number.isFinite(startLat) && Number.isFinite(startLng) && startLat !== 0 && startLng !== 0;
+    const hasEnd = Number.isFinite(endLat) && Number.isFinite(endLng) && endLat !== 0 && endLng !== 0;
     return `<!DOCTYPE html>
 <html>
 <head>
@@ -190,9 +196,9 @@ export default function DriverRouteMapScreen() {
   <div id="map"></div>
   <div id="status" class="osrm-pill">Loading OSRM route...</div>
   <script>
-    const depot = [8.4810, 124.6498];
     const brgy = [${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}];
-    const landfill = [8.4190, 124.5970];
+    const depot = ${hasDepot ? `[${startLat.toFixed(6)}, ${startLng.toFixed(6)}]` : "null"};
+    const landfill = ${hasEnd ? `[${endLat.toFixed(6)}, ${endLng.toFixed(6)}]` : "null"};
     const map = L.map('map', { zoomControl: true }).setView(brgy, 13);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
@@ -200,34 +206,45 @@ export default function DriverRouteMapScreen() {
     }).addTo(map);
 
     const makeIcon = (cls, txt) => L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + txt + '</div>', iconSize: [28, 28], iconAnchor: [14, 14] });
-    L.marker(depot, { icon: makeIcon('pin-depot', 'D') }).addTo(map).bindPopup('<b>Start:</b> ' + ${safeStart});
+    const pts = [];
+    if (depot) {
+      L.marker(depot, { icon: makeIcon('pin-depot', 'D') }).addTo(map).bindPopup('<b>Start:</b> ' + ${safeStart});
+      pts.push(depot);
+    }
     L.marker(brgy, { icon: makeIcon('pin-brgy', '1') }).addTo(map).bindPopup('<b>Assigned Area:</b> ' + ${safeBarangay}).openPopup();
-    L.marker(landfill, { icon: makeIcon('pin-end', 'L') }).addTo(map).bindPopup('<b>Destination:</b> ' + ${safeEnd});
+    pts.push(brgy);
+    if (landfill) {
+      L.marker(landfill, { icon: makeIcon('pin-end', 'L') }).addTo(map).bindPopup('<b>Destination:</b> ' + ${safeEnd});
+      pts.push(landfill);
+    }
 
-    const pts = [depot, brgy, landfill];
-    const osrmCoords = pts.map(p => p[1] + ',' + p[0]).join(';');
-    fetch('https://router.project-osrm.org/route/v1/driving/' + osrmCoords + '?overview=full&geometries=geojson')
-      .then(r => r.json())
-      .then(data => {
-        if (data && data.routes && data.routes[0] && data.routes[0].geometry) {
-          const latlngs = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
-          const line = L.polyline(latlngs, { color: '#16A34A', weight: 5, opacity: 0.9 }).addTo(map);
+    if (pts.length >= 2) {
+      const osrmCoords = pts.map(p => p[1] + ',' + p[0]).join(';');
+      fetch('https://router.project-osrm.org/route/v1/driving/' + osrmCoords + '?overview=full&geometries=geojson')
+        .then(r => r.json())
+        .then(data => {
+          if (data && data.routes && data.routes[0] && data.routes[0].geometry) {
+            const latlngs = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+            const line = L.polyline(latlngs, { color: '#16A34A', weight: 5, opacity: 0.9 }).addTo(map);
+            map.fitBounds(line.getBounds(), { padding: [26, 26] });
+            const km = (data.routes[0].distance / 1000).toFixed(1);
+            document.getElementById('status').textContent = 'Leaflet + OSRM Route (' + km + ' km)';
+          } else {
+            throw new Error('No route');
+          }
+        })
+        .catch(() => {
+          const line = L.polyline(pts, { color: '#16A34A', weight: 4, dashArray: '6, 6' }).addTo(map);
           map.fitBounds(line.getBounds(), { padding: [26, 26] });
-          const km = (data.routes[0].distance / 1000).toFixed(1);
-          document.getElementById('status').textContent = 'Leaflet + OSRM Route (' + km + ' km)';
-        } else {
-          throw new Error('No route');
-        }
-      })
-      .catch(() => {
-        const line = L.polyline(pts, { color: '#16A34A', weight: 4, dashArray: '6, 6' }).addTo(map);
-        map.fitBounds(line.getBounds(), { padding: [26, 26] });
-        document.getElementById('status').textContent = 'Leaflet Route Preview';
-      });
+          document.getElementById('status').textContent = 'Leaflet Route Preview';
+        });
+    } else {
+      document.getElementById('status').textContent = 'Assigned Barangay Location';
+    }
   </script>
 </body>
 </html>`;
-  }, [coords, barangayLabel, activeRoute?.start_location, activeRoute?.end_location]);
+  }, [coords, barangayLabel, activeRoute?.start_location, activeRoute?.end_location, activeRoute?.start_coordinates, activeRoute?.end_coordinates]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>

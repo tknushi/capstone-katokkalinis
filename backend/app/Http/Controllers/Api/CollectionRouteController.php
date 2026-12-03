@@ -2409,26 +2409,38 @@ class CollectionRouteController extends Controller
         $data['collection_status'] = $normalizedStatus;
         $data['status_label'] = $statusLabel;
         $data['assigned_personnel_id'] = $personnel?->id;
-        $data['assigned_personnel'] = [
-            'id' => $personnel?->id,
-            'name' => $personnel?->name ?? ($truck?->driver?->name ?? 'John Driver'),
-            'email' => $personnel?->email ?? '',
-        ];
+        $data['assigned_personnel'] = $personnel ? [
+            'id' => $personnel->id,
+            'name' => $personnel->name,
+            'email' => $personnel->email ?? '',
+        ] : ($truck?->driver ? [
+            'id' => $truck->driver->id,
+            'name' => $truck->driver->name,
+            'email' => $truck->driver->email ?? '',
+        ] : null);
         $dbCapTons = ($truck && $truck->capacity_tons !== null && (float) $truck->capacity_tons > 0)
             ? round((float) $truck->capacity_tons, 2)
             : null;
-        $data['assigned_vehicle'] = [
-            'id' => $truck?->id,
-            'truck_number' => $truck?->truck_number ?? ($matchedRouteDef['truck_number'] ?? 'TRK-01'),
-            'plate_number' => $truck?->plate_number ?? ($matchedRouteDef['plate_number'] ?? 'KAL-101'),
-            'truck_type' => $truck?->truck_type ?? 'Compactor Truck',
-            'capacity' => $truck?->capacity,
+        $data['assigned_vehicle'] = $truck ? [
+            'id' => $truck->id,
+            'truck_number' => $truck->truck_number,
+            'plate_number' => $truck->plate_number,
+            'truck_type' => $truck->truck_type,
+            'capacity' => $truck->capacity,
             'capacity_tons' => $dbCapTons,
             'max_capacity_tons' => $dbCapTons,
-            'status' => $truck?->status ?? 'available',
-            'driver_name' => $personnel?->name ?? ($truck?->driver?->name ?? 'Assigned Driver'),
-        ];
+            'status' => $truck->status,
+            'driver_name' => $personnel?->name ?? $truck->driver?->name,
+        ] : null;
         $data['assigned_truck'] = $data['assigned_vehicle'];
+        $data['start_coordinates'] = [
+            'latitude' => (float) config('katokkalinis.facilities.depot.latitude', 8.4810),
+            'longitude' => (float) config('katokkalinis.facilities.depot.longitude', 124.6498),
+        ];
+        $data['end_coordinates'] = [
+            'latitude' => (float) config('katokkalinis.facilities.landfill.latitude', 8.4190),
+            'longitude' => (float) config('katokkalinis.facilities.landfill.longitude', 124.5970),
+        ];
         $data['current_truck_location'] = $currentTruckLocation;
         $data['shift'] = $route->shift ?: self::deriveShiftFromTime($calc['start_time_24']);
         $data['original_driver_id'] = $route->original_driver_id;

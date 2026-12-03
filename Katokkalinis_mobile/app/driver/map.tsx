@@ -19,7 +19,7 @@ import TopNotificationBanner from "../../components/TopNotificationBanner";
 import { getStoredAuthToken } from "../../services/api";
 import {
   AssignedTruckInfo,
-  getDriverAssignedSchedules,
+  getDriverAssignedRoutes,
   resolveMyAssignedTruck,
 } from "../../services/driver";
 
@@ -81,7 +81,7 @@ export default function DriverRouteMapScreen() {
     visible: boolean;
     title: string;
     message: string;
-    type: "info" | "success" | "warning" | "error";
+    type: "info" | "success" | "warning" | "alert";
   }>({ visible: false, title: "", message: "", type: "info" });
 
   const loadRouteData = useCallback(
@@ -96,7 +96,7 @@ export default function DriverRouteMapScreen() {
 
         const [truck, schedRes] = await Promise.all([
           resolveMyAssignedTruck(),
-          getDriverAssignedSchedules(),
+          getDriverAssignedRoutes(),
         ]);
 
         if ((schedRes as any)?.status === 401) {
@@ -105,11 +105,7 @@ export default function DriverRouteMapScreen() {
         }
 
         setAssignedTruck(truck || null);
-        const list = Array.isArray(schedRes?.schedules)
-          ? schedRes.schedules
-          : Array.isArray(schedRes?.routes)
-          ? schedRes.routes
-          : [];
+        const list = Array.isArray(schedRes) ? schedRes : [];
         setSchedules(list);
         setSelectedIdx((prev) => (prev < list.length ? prev : 0));
       } catch {
@@ -117,7 +113,7 @@ export default function DriverRouteMapScreen() {
           visible: true,
           title: "Connection Error",
           message: "Unable to load assigned routes from server.",
-          type: "error",
+          type: "alert",
         });
       } finally {
         setLoading(false);
@@ -433,7 +429,7 @@ export default function DriverRouteMapScreen() {
           )}
         </ScrollView>
 
-        <DriverHotbar active="route" />
+        <DriverHotbar />
       </View>
     </SafeAreaView>
   );

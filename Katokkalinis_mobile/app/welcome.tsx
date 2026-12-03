@@ -8,6 +8,7 @@ import {
   BackHandler,
   Dimensions,
   Image,
+  Platform,
   StatusBar,
   StyleSheet,
   Text,
@@ -39,15 +40,17 @@ export default function WelcomeScreen() {
     router.push("/login" as any);
   };
 
-  const handleSelectPersonnel = async () => {
+  const handleSelectDriver = async () => {
     try {
       await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
-    router.push("/role" as any);
+    await AsyncStorage.setItem("selectedRole", "driver");
+    router.push("/driver/login" as any);
   };
 
   return (
-    <View style={styles.container}>
+    <View style={styles.webBackdrop}>
+      <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
       {/* Lush Background Eco-Gradient matching Title Screen */}
@@ -115,11 +118,11 @@ export default function WelcomeScreen() {
           </LinearGradient>
         </TouchableOpacity>
 
-        {/* CARD 2: I'M A PERSONNEL */}
+        {/* CARD 2: I'M A TRUCK DRIVER */}
         <TouchableOpacity
           style={styles.card}
           activeOpacity={0.88}
-          onPress={handleSelectPersonnel}
+          onPress={handleSelectDriver}
         >
           <LinearGradient
             colors={["#FFFFFF", "#F7FCF6"]}
@@ -128,25 +131,25 @@ export default function WelcomeScreen() {
             <View style={styles.cardHeaderRow}>
               <View style={[styles.iconCircle, { backgroundColor: "#EDF7FE", borderColor: "#C2DEFA" }]}>
                 <MaterialCommunityIcons
-                  name="badge-account-horizontal-outline"
+                  name="truck-fast-outline"
                   size={26}
                   color="#1565C0"
                 />
               </View>
               <View style={[styles.pillContainer, { backgroundColor: "#EBF3FB", borderColor: "#CCE1F8" }]}>
-                <Text style={[styles.pillText, { color: "#1565C0" }]}>LGU &amp; FIELD WORKERS</Text>
+                <Text style={[styles.pillText, { color: "#1565C0" }]}>WASTE LOGISTICS</Text>
               </View>
             </View>
 
             <View style={styles.cardBody}>
               <View style={styles.cardTitleRow}>
-                <Text style={styles.cardTitle}>I&apos;m a Personnel</Text>
+                <Text style={styles.cardTitle}>I&apos;m a Truck Driver</Text>
                 <View style={[styles.chevronCircle, { backgroundColor: "#1565C0" }]}>
                   <MaterialCommunityIcons name="arrow-right" size={16} color="#FFFFFF" />
                 </View>
               </View>
               <Text style={styles.cardDescription}>
-                Access truck driver collection schedules, active routes, and capacity monitoring.
+                Access assigned collection schedules, active routes, capacity monitoring, and weight logs.
               </Text>
             </View>
           </LinearGradient>
@@ -168,15 +171,32 @@ export default function WelcomeScreen() {
           />
         </View>
       </View>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  webBackdrop: {
+    flex: 1,
+    backgroundColor: Platform.OS === "web" ? "#E8EEE8" : "#FFFFFF",
+    alignItems: Platform.OS === "web" ? "center" : "stretch",
+  },
   container: {
     flex: 1,
+    width: "100%",
+    maxWidth: Platform.OS === "web" ? 430 : undefined,
     backgroundColor: "#FFFFFF",
     justifyContent: "space-between",
+    overflow: "hidden",
+    ...(Platform.OS === "web"
+      ? {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.12,
+          shadowRadius: 24,
+        }
+      : {}),
   },
   header: {
     alignItems: "center",

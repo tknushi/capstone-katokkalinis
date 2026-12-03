@@ -7,6 +7,7 @@ import {
   Alert,
   Dimensions,
   Image,
+  Platform,
   ScrollView,
   StatusBar,
   StyleSheet,
@@ -32,17 +33,26 @@ export default function DriverLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const showError = (title: string, msg: string) => {
+    setErrorMsg(msg);
+    if (Platform.OS !== "web") {
+      Alert.alert(title, msg);
+    }
+  };
 
   const handleLogin = async () => {
+    setErrorMsg(null);
     const cleanEmail = email.trim();
 
     if (!cleanEmail) {
-      Alert.alert("Login", "Please enter your full name or email.");
+      showError("Login", "Please enter your full name or email.");
       return;
     }
 
     if (!password) {
-      Alert.alert("Login", "Please enter your password.");
+      showError("Login", "Please enter your password.");
       return;
     }
 
@@ -52,17 +62,17 @@ export default function DriverLogin() {
       const result = await loginUser(cleanEmail, password);
 
       if (!result.success) {
-        Alert.alert("Login Failed", result.message || "Invalid credentials.");
+        showError("Login Failed", result.message || "Invalid credentials.");
         return;
       }
 
       if (!result.user) {
-        Alert.alert("Login Error", "The server did not return user information.");
+        showError("Login Error", "The server did not return user information.");
         return;
       }
 
       if (result.user.role !== "driver") {
-        Alert.alert(
+        showError(
           "Driver Portal Only",
           result.user.role === "resident"
             ? "This account is a Resident account. Please sign in through the Resident login screen."
@@ -87,9 +97,9 @@ export default function DriverLogin() {
     } catch (error: any) {
       console.error("DRIVER LOGIN ERROR:", error);
       const targetUrl = getBaseApiUrl();
-      Alert.alert(
+      showError(
         "Connection Error",
-        `Cannot reach the Laravel server at:\n${targetUrl}\n\nPlease verify that your mobile device and computer are on the same Wi-Fi network and that the backend server is active.`
+        `Cannot reach the Laravel server at ${targetUrl}. Please verify the backend server is running.`
       );
     } finally {
       setLoading(false);
@@ -97,6 +107,7 @@ export default function DriverLogin() {
   };
 
   return (
+    <View style={styles.webBackdrop}>
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent />
 
@@ -111,7 +122,7 @@ export default function DriverLogin() {
       <View style={styles.topNav}>
         <TouchableOpacity
           style={styles.backButton}
-          onPress={() => router.replace("/role")}
+          onPress={() => router.replace("/welcome")}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           activeOpacity={0.8}
         >
@@ -228,6 +239,13 @@ export default function DriverLogin() {
 
 
 
+              {errorMsg ? (
+                <View style={styles.errorBox}>
+                  <MaterialCommunityIcons name="alert-circle-outline" size={16} color="#B91C1C" />
+                  <Text style={styles.errorText}>{errorMsg}</Text>
+                </View>
+              ) : null}
+
               {/* LOGIN BUTTON */}
               <TouchableOpacity
                 style={[styles.loginButton, loading && styles.disabledButton]}
@@ -260,13 +278,48 @@ export default function DriverLogin() {
         </View>
       </ScrollView>
     </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  webBackdrop: {
+    flex: 1,
+    backgroundColor: Platform.OS === "web" ? "#E8EEE8" : "#FFFFFF",
+    alignItems: Platform.OS === "web" ? "center" : "stretch",
+  },
   container: {
     flex: 1,
+    width: "100%",
+    maxWidth: Platform.OS === "web" ? 430 : undefined,
     backgroundColor: "#FFFFFF",
+    overflow: "hidden",
+    ...(Platform.OS === "web"
+      ? {
+          shadowColor: "#000",
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.12,
+          shadowRadius: 24,
+        }
+      : {}),
+  },
+  errorBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FECACA",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 14,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: "#B91C1C",
   },
   topNav: {
     paddingHorizontal: 18,

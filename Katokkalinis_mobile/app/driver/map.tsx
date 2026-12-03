@@ -124,7 +124,8 @@ export default function DriverRouteMapScreen() {
         setRefreshing(false);
       }
     },
-    [router]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
   );
 
   useFocusEffect(

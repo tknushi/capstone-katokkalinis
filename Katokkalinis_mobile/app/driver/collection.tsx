@@ -133,7 +133,8 @@ export default function DriverActiveCollectionScreen() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [driverId, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useFocusEffect(
     useCallback(() => {

@@ -177,7 +177,8 @@ export default function DriverDashboard() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [driverId, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const loadNotifCount = useCallback(async () => {
     try {

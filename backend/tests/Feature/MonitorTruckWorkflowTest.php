@@ -205,13 +205,30 @@ class MonitorTruckWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_driver_can_create_manual_schedule_edit_date_time_and_add_or_change_stops(): void
+    public function test_only_super_admin_web_can_create_or_edit_collection_schedules(): void
     {
+        // 1. Driver cannot create or edit collection schedules via mobile or admin endpoints
         Sanctum::actingAs($this->driverUser);
 
-        // 1. Driver creates a manual route schedule from mobile Assigned Routes
-        $createRes = $this->postJson('/api/driver/collection-routes', [
+        $this->postJson('/api/driver/collection-routes', [
+            'route_name' => 'Unauthorized Mobile Run',
+            'collection_date' => now()->toDateString(),
+            'start_time' => '07:30',
+        ])->assertStatus(404);
+
+        $this->postJson('/api/collection-routes', [
+            'route_name' => 'Unauthorized Admin Endpoint Run',
+            'collection_date' => now()->toDateString(),
+            'start_time' => '07:30',
+        ])->assertForbidden();
+
+        // 2. Super Admin (Web) can create and edit collection schedules
+        Sanctum::actingAs($this->superAdmin);
+
+        $createRes = $this->postJson('/api/collection-routes', [
             'route_name' => 'Poblacion North Run',
+            'truck_id' => $this->truck->id,
+            'assigned_personnel_id' => $this->driverUser->id,
             'start_location' => 'CLENRO Central Depot',
             'end_location' => 'Pagalungan Sanitary Landfill Facility',
             'collection_stops' => ['Barangay 1', 'Barangay 2'],
@@ -223,10 +240,9 @@ class MonitorTruckWorkflowTest extends TestCase
             ->assertJsonPath('route.route_name', 'Poblacion North Run');
 
         $routeId = (int) $createRes->json('route.id');
-
-        // 2. Driver edits date, time, and locations
         $nextDay = now()->addDay()->toDateString();
-        $this->putJson("/api/driver/collection-routes/{$routeId}", [
+
+        $this->putJson("/api/collection-routes/{$routeId}", [
             'route_name' => 'Poblacion Updated Run',
             'collection_date' => $nextDay,
             'start_time' => '08:00',
@@ -235,25 +251,16 @@ class MonitorTruckWorkflowTest extends TestCase
             'collection_stops' => ['Barangay 1', 'Barangay 2'],
         ])->assertOk()
             ->assertJsonPath('route.route_name', 'Poblacion Updated Run')
-            ->assertJsonPath('route.collection_date', $nextDay)
-            ->assertJsonPath('route.start_location', 'Poblacion Dispatch Hub');
+            ->assertJsonPath('route.collection_date', $nextDay);
 
-        // 3. Driver adds a new barangay stop
-        $this->postJson("/api/collection-routes/{$routeId}/progress", [
-            'action' => 'add_stop',
-            'stop_name' => 'Barangay 3',
-        ])->assertOk()
-            ->assertJsonCount(3, 'route.collection_stops')
-            ->assertJsonPath('route.collection_stops.2.name', 'Barangay 3');
-
-        // 4. Driver changes an already-inputted stop location to another location
-        $this->postJson("/api/collection-routes/{$routeId}/progress", [
-            'action' => 'update_stop',
-            'stop_order' => 2,
-            'old_stop_name' => 'Barangay 2',
-            'new_stop_name' => 'Barangay 4',
-        ])->assertOk()
-            ->assertJsonPath('route.collection_stops.1.name', 'Barangay 4');
+        // 3. Driver still cannot edit the created schedule
+        Sanctum::actingAs($this->driverUser);
+        $this->putJson("/api/driver/collection-routes/{$routeId}", [
+            'route_name' => 'Driver Tamper Attempt',
+        ])->assertStatus(404);
+        $this->putJson("/api/collection-routes/{$routeId}", [
+            'route_name' => 'Driver Tamper Attempt',
+        ])->assertForbidden();
     }
 
     public function test_driver_can_edit_personal_details_and_license_number_in_profile(): void

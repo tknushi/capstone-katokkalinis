@@ -532,15 +532,10 @@ export interface DriverRouteProgressPayload {
   | "report_issue"
   | "delay_route"
   | "complete_route"
-  | "update_status"
-  | "add_stop"
-  | "update_stop";
+  | "update_status";
   status?: "scheduled" | "ongoing" | "completed" | "delayed";
   stop_order?: number;
   stop_name?: string;
-  old_stop_name?: string;
-  new_stop_name?: string;
-  remove?: boolean;
   duration_minutes?: number;
   completed?: boolean;
   waste_tonnage?: number;
@@ -550,57 +545,6 @@ export interface DriverRouteProgressPayload {
   issue_description?: string;
   mark_delayed?: boolean;
   driver_id?: number;
-}
-
-export interface DriverManualRoutePayload {
-  route_name: string;
-  truck_id?: number;
-  assigned_personnel_id?: number;
-  start_location: string;
-  end_location: string;
-  collection_stops: (string | { name: string; duration_minutes?: number })[];
-  collection_date: string;
-  start_time: string;
-  estimated_duration_minutes?: number;
-  status?: "scheduled" | "ongoing" | "completed" | "delayed";
-  notes?: string;
-}
-
-/**
- * Create a manual collection schedule route directly from the Driver mobile module
- */
-export async function createDriverManualRoute(
-  payload: DriverManualRoutePayload
-): Promise<{ success: boolean; route?: any; message?: string }> {
-  try {
-    const res = await apiRequest("/driver/collection-routes", {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    if (res?.success) return res;
-    return { success: false, message: res?.message || "Could not create manual schedule." };
-  } catch (err: any) {
-    return { success: false, message: err?.message || "Could not create manual schedule." };
-  }
-}
-
-/**
- * Edit an existing collection route's date, time, locations, district, or stops from Driver mobile module
- */
-export async function updateDriverCollectionRoute(
-  routeId: number,
-  payload: Partial<DriverManualRoutePayload>
-): Promise<{ success: boolean; route?: any; message?: string }> {
-  try {
-    const res = await apiRequest(`/driver/collection-routes/${routeId}`, {
-      method: "PUT",
-      body: JSON.stringify(payload),
-    });
-    if (res?.success) return res;
-    return { success: false, message: res?.message || "Could not update collection schedule." };
-  } catch (err: any) {
-    return { success: false, message: err?.message || "Could not update collection schedule." };
-  }
 }
 
 /**

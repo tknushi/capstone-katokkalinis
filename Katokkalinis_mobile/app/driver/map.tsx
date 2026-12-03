@@ -104,9 +104,14 @@ export default function DriverRouteMapScreen() {
         }
 
         setAssignedTruck(truck || null);
-        const list = Array.isArray(schedRes) ? schedRes : [];
-        setSchedules(list);
-        setSelectedIdx((prev) => (prev < list.length ? prev : 0));
+        const rawList = Array.isArray(schedRes) ? schedRes : [];
+        const activeList = rawList.filter((r: any) =>
+          ["ongoing", "in_progress", "scheduled", "pending", "delayed"].includes(
+            String(r?.status || "").toLowerCase()
+          )
+        );
+        setSchedules(activeList);
+        setSelectedIdx((prev) => (prev < activeList.length ? prev : 0));
       } catch {
         setBanner({
           visible: true,

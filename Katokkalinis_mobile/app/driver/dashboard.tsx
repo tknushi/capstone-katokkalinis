@@ -110,7 +110,6 @@ export default function DriverDashboard() {
   const primarySchedule =
     assignedRoutes.find((r) => ["ongoing", "in_progress"].includes(String(r.status || "").toLowerCase())) ||
     assignedRoutes.find((r) => ["scheduled", "pending", "delayed"].includes(String(r.status || "").toLowerCase())) ||
-    assignedRoutes[0] ||
     null;
 
   const isRunActive =
@@ -139,7 +138,7 @@ export default function DriverDashboard() {
         if (live.snapshot.name) setDriverName(live.snapshot.name);
         setAvatarUri(live.snapshot.avatarUri ?? null);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const loadDashboardData = useCallback(async (isPullRefresh = false) => {
@@ -188,7 +187,7 @@ export default function DriverDashboard() {
       if (res?.success && typeof res.unread_count === "number") {
         setUnreadNotifCount(res.unread_count);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const refreshLogsOnly = async () => {
@@ -248,7 +247,7 @@ export default function DriverDashboard() {
     try {
       const res = await selectDriverVehicle(selectedVehicleId);
       if (res.success) {
-        try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+        try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
         setVehicleModalVisible(false);
         showBannerMsg("Vehicle Selected", res.message || "Assigned vehicle updated.", "success");
         await loadDashboardData(true);
@@ -593,9 +592,8 @@ export default function DriverDashboard() {
                   <MaterialCommunityIcons name="calendar-clock" size={15} color="#2E7D32" />
                   <Text style={styles.scheduleStripText} numberOfLines={2}>
                     {primarySchedule
-                      ? `Schedule: ${primarySchedule.collection_date || "--"} • ${
-                          primarySchedule.start_time_formatted || primarySchedule.start_time || "--"
-                        } (${assignedBarangayLabel})`
+                      ? `Schedule: ${primarySchedule.collection_date || "--"} • ${primarySchedule.start_time_formatted || primarySchedule.start_time || "--"
+                      } (${assignedBarangayLabel})`
                       : "No Collection Schedule Assigned"}
                   </Text>
                 </TouchableOpacity>

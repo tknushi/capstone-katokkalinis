@@ -43,6 +43,12 @@ class TruckController extends Controller
             $query->where('status', $request->status);
         }
 
+        // Strict driver isolation: drivers can only view their own Super Admin-assigned vehicle
+        $authUser = $request->user();
+        if ($this->isDriverOnlyUser($authUser)) {
+            $query->where('driver_id', $authUser->id);
+        }
+
         $todayStr = now()->toDateString();
         $fleetTotalTons = 0.0;
         $fleetTotalLogs = 0;
@@ -710,10 +716,20 @@ class TruckController extends Controller
      */
     public function getDriverStatus(Request $request)
     {
-        $allTrucks = Truck::with([
+        $authUser = $request->user();
+        $isDriverOnly = $this->isDriverOnlyUser($authUser);
+
+        $truckQuery = Truck::with([
             'driver:id,name,email,employee_code,phone,assigned_zone',
             'contractor:id,contractor_code,company_name',
-        ])->get();
+        ]);
+
+        // Strict driver isolation: drivers only receive their own Super Admin-assigned truck
+        if ($isDriverOnly && $authUser) {
+            $truckQuery->where('driver_id', $authUser->id);
+        }
+
+        $allTrucks = $truckQuery->get();
 
         $driverIds = $allTrucks->pluck('driver_id')->filter()->unique()->all();
         $driverRecords = !empty($driverIds)
@@ -808,7 +824,6 @@ class TruckController extends Controller
             ];
         });
 
-        $authUser = $request->user();
         $myTruck = $authUser
             ? $trucks->firstWhere('driver_id', $authUser->id)
             : null;
@@ -816,159 +831,8 @@ class TruckController extends Controller
         return response()->json([
             'success' => true,
             'my_truck' => $myTruck,
-            'drivers' => $trucks->values(),
+            'drivers' => $isDriverOnly ? ($myTruck ? [$myTruck] : []) : $trucks->values(),
             'timestamp' => now()->toIso8601String(),
-        ]);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | GET AVAILABLE / ASSIGNABLE VEHICLES FOR AUTHENTICATED DRIVER (Batch 4)
-    |--------------------------------------------------------------------------
-    */
-    public function availableVehiclesForDriver(Request $request)
-    {
-        $authUser = $request->user();
-        if (!$authUser) {
-            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
-        }
-
-        $vehicles = Truck::where(function ($q) use ($authUser) {
-                $q->where('driver_id', $authUser->id)
-                  ->orWhere(function ($sub) {
-                      $sub->whereNull('driver_id')
-                          ->where('status', 'available');
-                  });
-            })
-            ->orderByRaw('CASE WHEN driver_id = ? THEN 0 ELSE 1 END', [$authUser->id])
-            ->orderBy('truck_number')
-            ->get()
-            ->map(function (Truck $t) use ($authUser) {
-                $maxCapTons = ($t->capacity_tons !== null && (float) $t->capacity_tons > 0)
-                    ? round((float) $t->capacity_tons, 2)
-                    : null;
-                $curLoad = $t->current_load_tons !== null ? round((float) $t->current_load_tons, 2) : 0.0;
-                $fillPct = ($maxCapTons !== null && $maxCapTons > 0)
-                    ? (int) min(100, max(0, round(($curLoad / $maxCapTons) * 100)))
-                    : null;
-
-                return [
-                    'id' => $t->id,
-                    'truck_id' => $t->id,
-                    'truck_number' => $t->truck_number,
-                    'plate_number' => $t->plate_number,
-                    'truck_type' => $t->truck_type,
-                    'capacity' => $t->capacity,
-                    'capacity_tons' => $maxCapTons,
-                    'max_capacity_tons' => $maxCapTons,
-                    'current_load_tons' => $curLoad,
-                    'fill_percentage' => $fillPct,
-                    'capacity_missing' => ($maxCapTons === null && empty(trim((string) ($t->capacity ?? '')))),
-                    'status' => $t->status,
-                    'operating_zone' => $t->operating_zone,
-                    'is_assigned_to_me' => (int) ($t->driver_id ?? 0) === (int) $authUser->id,
-                ];
-            })
-            ->values();
-
-        return response()->json([
-            'success' => true,
-            'vehicles' => $vehicles,
-        ]);
-    }
-
-    /*
-    |--------------------------------------------------------------------------
-    | SELECT VEHICLE FOR AUTHENTICATED DRIVER (Batch 4)
-    |--------------------------------------------------------------------------
-    */
-    public function selectDriverVehicle(Request $request)
-    {
-        $authUser = $request->user();
-        if (!$authUser) {
-            return response()->json(['success' => false, 'message' => 'Unauthenticated.'], 401);
-        }
-
-        $validator = Validator::make($request->all(), [
-            'truck_id' => 'required|integer|exists:trucks,id',
-        ]);
-        if ($validator->fails()) {
-            return response()->json([
-                'success' => false,
-                'message' => $validator->errors()->first(),
-                'errors' => $validator->errors(),
-            ], 422);
-        }
-
-        $targetTruck = Truck::find($request->input('truck_id'));
-        if (!$targetTruck) {
-            return response()->json(['success' => false, 'message' => 'Vehicle not found.'], 404);
-        }
-
-        // Prevent unauthorized reassignment of another driver's vehicle
-        if ($targetTruck->driver_id !== null && (int) $targetTruck->driver_id !== (int) $authUser->id) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This vehicle is already assigned to another driver.',
-            ], 403);
-        }
-
-        if (in_array(strtolower((string) $targetTruck->status), ['maintenance', 'inactive'], true)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'This vehicle is not available for operation.',
-            ], 422);
-        }
-
-        // Prevent switching vehicles while currently on an active route
-        $currentTruck = Truck::where('driver_id', $authUser->id)->first();
-        if ($currentTruck && (int) $currentTruck->id !== (int) $targetTruck->id && strtolower((string) $currentTruck->status) === 'on_route') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Complete your active collection run before switching vehicles.',
-            ], 422);
-        }
-
-        DB::transaction(function () use ($authUser, $currentTruck, $targetTruck) {
-            if ($currentTruck && (int) $currentTruck->id !== (int) $targetTruck->id) {
-                $currentTruck->driver_id = null;
-                $currentTruck->save();
-            }
-            $targetTruck->driver_id = $authUser->id;
-            $targetTruck->save();
-        });
-
-        ActivityLog::record(
-            'driver.vehicle_selected',
-            "{$authUser->name} selected vehicle {$targetTruck->truck_number} ({$targetTruck->plate_number}).",
-            $targetTruck
-        );
-
-        $targetTruck->refresh();
-        $maxCapTons = ($targetTruck->capacity_tons !== null && (float) $targetTruck->capacity_tons > 0)
-            ? round((float) $targetTruck->capacity_tons, 2)
-            : null;
-        $curLoad = $targetTruck->current_load_tons !== null ? round((float) $targetTruck->current_load_tons, 2) : 0.0;
-        $fillPct = ($maxCapTons !== null && $maxCapTons > 0)
-            ? (int) min(100, max(0, round(($curLoad / $maxCapTons) * 100)))
-            : null;
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Vehicle selected successfully.',
-            'truck' => [
-                'truck_id' => $targetTruck->id,
-                'truck_number' => $targetTruck->truck_number,
-                'plate_number' => $targetTruck->plate_number,
-                'truck_type' => $targetTruck->truck_type,
-                'capacity' => $targetTruck->capacity,
-                'capacity_tons' => $maxCapTons,
-                'max_capacity_tons' => $maxCapTons,
-                'current_load_tons' => $curLoad,
-                'fill_percentage' => $fillPct,
-                'operating_status' => $targetTruck->status,
-                'driver_id' => $targetTruck->driver_id,
-            ],
         ]);
     }
 
@@ -1165,7 +1029,7 @@ class TruckController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
         $truck = Truck::with([
             'driver:id,name,email',
@@ -1180,6 +1044,15 @@ class TruckController extends Controller
                 'success' => false,
                 'message' => 'Truck not found.',
             ], 404);
+        }
+
+        // Strict driver isolation: prevent accessing another driver's vehicle assignment
+        $authUser = $request->user();
+        if ($this->isDriverOnlyUser($authUser) && (int) ($truck->driver_id ?? 0) !== (int) ($authUser?->id ?? 0)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You are not authorized to access another driver\'s vehicle assignment.',
+            ], 403);
         }
 
         return response()->json([
@@ -1881,5 +1754,18 @@ class TruckController extends Controller
         }
 
         return null;
+    }
+
+    /**
+     * Check whether the authenticated user is a non-admin driver (subject to strict single-vehicle isolation).
+     */
+    private function isDriverOnlyUser(?User $user): bool
+    {
+        if (!$user) {
+            return false;
+        }
+        $roles = $user->roles()->pluck('name')->map(fn ($r) => strtolower((string) $r))->all();
+        $isAdmin = count(array_intersect($roles, ['super_admin', 'admin', 'barangay_admin'])) > 0;
+        return !$isAdmin && in_array('driver', $roles, true);
     }
 }

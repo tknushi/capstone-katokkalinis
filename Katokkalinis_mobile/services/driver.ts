@@ -369,65 +369,6 @@ export interface AssignedTruckInfo {
   status_label?: string;
 }
 
-export interface AvailableVehicleItem {
-  id: number;
-  truck_id: number;
-  truck_number: string;
-  plate_number: string;
-  truck_type?: string | null;
-  capacity?: string | null;
-  capacity_tons?: number | null;
-  max_capacity_tons?: number | null;
-  current_load_tons?: number | null;
-  fill_percentage?: number | null;
-  capacity_missing?: boolean;
-  status: string;
-  operating_zone?: string | null;
-  is_assigned_to_me: boolean;
-}
-
-/**
- * Fetch available/assignable vehicles for the authenticated driver from the database.
- */
-export async function getDriverAvailableVehicles(): Promise<{
-  success: boolean;
-  vehicles: AvailableVehicleItem[];
-  message?: string;
-}> {
-  try {
-    const res = await apiRequest("/driver/vehicles");
-    if (res?.success && Array.isArray(res.vehicles)) {
-      return { success: true, vehicles: res.vehicles };
-    }
-    return { success: false, vehicles: [], message: res?.message || "Unable to load vehicles." };
-  } catch (err: any) {
-    return { success: false, vehicles: [], message: err?.message || "Unable to load vehicles." };
-  }
-}
-
-/**
- * Assign/select an available vehicle for the authenticated driver via the Laravel API.
- */
-export async function selectDriverVehicle(
-  truckId: number
-): Promise<{ success: boolean; truck?: AssignedTruckInfo; message?: string }> {
-  try {
-    const res = await apiRequest("/driver/select-vehicle", {
-      method: "POST",
-      body: JSON.stringify({ truck_id: truckId }),
-    });
-    if (res?.success) {
-      if (res.truck) {
-        await AsyncStorage.setItem(ASSIGNED_TRUCK_CACHE_KEY, JSON.stringify(res.truck));
-      }
-      return res;
-    }
-    return { success: false, message: res?.message || "Could not select vehicle." };
-  } catch (err: any) {
-    return { success: false, message: err?.message || "Could not select vehicle." };
-  }
-}
-
 /**
  * Update the authenticated driver's truck estimated garbage fill level (0-100%).
  * Server computes current_load_tons from the vehicle's database maximum capacity.
@@ -460,68 +401,29 @@ export async function updateDriverGarbageCapacity(
 const ASSIGNED_TRUCK_CACHE_KEY = "driver_assigned_truck";
 
 /**
- * Resolve and cache the logged-in driver's assigned truck from Monitor Truck backend.
+ * Resolve the authenticated driver's current Super Admin vehicle assignment directly from the Laravel API.
+ * Never relies on stale locally stored vehicle information.
  */
 export async function resolveMyAssignedTruck(): Promise<AssignedTruckInfo | null> {
   try {
     const fleetRes: any = await apiRequest("/driver/status");
-    const [storedId, storedEmail, storedName] = await Promise.all([
-      AsyncStorage.getItem("userId"),
-      AsyncStorage.getItem("userEmail"),
-      AsyncStorage.getItem("userName"),
-    ]);
+    const matched: AssignedTruckInfo | null = fleetRes?.my_truck || null;
 
-    const driversList: AssignedTruckInfo[] = Array.isArray(fleetRes?.drivers)
-      ? fleetRes.drivers
-      : [];
-
-    let matched: AssignedTruckInfo | null = null;
-    if (fleetRes?.my_truck && (!storedId || Number(fleetRes.my_truck.driver_id) === Number(storedId))) {
-      matched = fleetRes.my_truck;
-    }
-
-    if (!matched && driversList.length > 0) {
-      matched =
-        driversList.find((d) => storedId && Number(d.driver_id) === Number(storedId)) ||
-        driversList.find(
-          (d) =>
-            storedEmail &&
-            d.driver_email &&
-            d.driver_email.toLowerCase() === storedEmail.toLowerCase()
-        ) ||
-        driversList.find(
-          (d) =>
-            storedName &&
-            d.driver_name &&
-            d.driver_name.toLowerCase() === storedName.toLowerCase()
-        ) ||
-        fleetRes?.my_truck ||
-        null;
-    }
+    // Always clear any legacy local truck cache so stale assignments can never appear
+    await AsyncStorage.removeItem(ASSIGNED_TRUCK_CACHE_KEY).catch(() => {});
 
     if (matched) {
-      await AsyncStorage.setItem(ASSIGNED_TRUCK_CACHE_KEY, JSON.stringify(matched));
       if (matched.driver_name && matched.driver_name !== "Unassigned Driver") {
         await AsyncStorage.setItem("userName", matched.driver_name);
       }
       return matched;
     }
 
-    // Server explicitly returned no assigned truck for this driver -> clear stale cache
-    await AsyncStorage.removeItem(ASSIGNED_TRUCK_CACHE_KEY);
     return null;
   } catch (err) {
-    console.warn("Falling back to cached assigned truck:", err);
+    console.warn("Unable to fetch Super Admin vehicle assignment:", err);
+    return null;
   }
-
-  try {
-    const cached = await AsyncStorage.getItem(ASSIGNED_TRUCK_CACHE_KEY);
-    if (cached) {
-      return JSON.parse(cached);
-    }
-  } catch { }
-
-  return null;
 }
 
 export interface DriverRouteProgressPayload {

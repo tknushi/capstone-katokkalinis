@@ -27,14 +27,11 @@ import { fetchScopedProfile, getCachedScopedProfile } from "../../services/profi
 import { submitReport } from "../../services/resident";
 import {
   AssignedTruckInfo,
-  AvailableVehicleItem,
   CollectionLogItem,
   completeDriverFullCollection,
   getDriverAssignedRoutes,
-  getDriverAvailableVehicles,
   getDriverCollectionLogs,
   resolveMyAssignedTruck,
-  selectDriverVehicle,
   submitCollectionLog,
   updateDriverRouteProgress,
   updateDriverTruckStatus,
@@ -76,14 +73,6 @@ export default function DriverDashboard() {
     message: "",
     type: "truck" as "truck" | "info" | "success" | "warning",
   });
-
-  // Screen 2: Select Vehicle Modal
-  const [vehicleModalVisible, setVehicleModalVisible] = useState(false);
-  const [availableVehicles, setAvailableVehicles] = useState<AvailableVehicleItem[]>([]);
-  const [loadingVehicles, setLoadingVehicles] = useState(false);
-  const [selectedVehicleId, setSelectedVehicleId] = useState<number | null>(null);
-  const [savingVehicle, setSavingVehicle] = useState(false);
-  const [pendingStartAfterSelect, setPendingStartAfterSelect] = useState(false);
 
   // Quick Action Modals
   const [recordModalVisible, setRecordModalVisible] = useState(false);
@@ -218,57 +207,18 @@ export default function DriverDashboard() {
     }, [loadUserProfile, loadDashboardData, loadNotifCount])
   );
 
-  // --- Screen 2: Select Vehicle Modal ---
-  const openSelectVehicleModal = async (startAfterSelect = false) => {
-    const token = await getStoredAuthToken();
-    if (!token) {
-      router.replace("/driver/login" as any);
-      return;
-    }
-    setPendingStartAfterSelect(startAfterSelect);
-    setVehicleModalVisible(true);
-    setLoadingVehicles(true);
-    setSelectedVehicleId(assignedTruck?.truck_id ?? null);
-    try {
-      const res = await getDriverAvailableVehicles();
-      if (res.success) {
-        setAvailableVehicles(res.vehicles);
-        const mine = res.vehicles.find((v) => v.is_assigned_to_me);
-        setSelectedVehicleId(mine ? mine.id : null);
-      } else {
-        setAvailableVehicles([]);
-      }
-    } finally {
-      setLoadingVehicles(false);
-    }
-  };
-
-  const handleConfirmVehicleSelection = async () => {
-    if (!selectedVehicleId) return;
-    setSavingVehicle(true);
-    try {
-      const res = await selectDriverVehicle(selectedVehicleId);
-      if (res.success) {
-        try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
-        setVehicleModalVisible(false);
-        showBannerMsg("Vehicle Selected", res.message || "Assigned vehicle updated.", "success");
-        await loadDashboardData(true);
-        if (pendingStartAfterSelect) {
-          setPendingStartAfterSelect(false);
-          router.push("/driver/collection" as any);
-        }
-      } else {
-        Alert.alert("Vehicle Selection Failed", res.message || "Could not assign this vehicle.");
-      }
-    } finally {
-      setSavingVehicle(false);
-    }
-  };
-
   // --- Quick Actions ---
+  const notifyUnassignedVehicle = () => {
+    const msg = "Please contact your administrator to receive a vehicle assignment.";
+    showBannerMsg("No Vehicle Assigned", msg, "warning");
+    if (Platform.OS !== "web") {
+      Alert.alert("No Vehicle Assigned", msg);
+    }
+  };
+
   const handleRecordLog = async () => {
     if (!assignedTruck) {
-      await openSelectVehicleModal(true);
+      notifyUnassignedVehicle();
       return;
     }
     router.push("/driver/collection" as any);
@@ -276,11 +226,14 @@ export default function DriverDashboard() {
 
   const handleStartRun = async () => {
     if (!assignedTruck) {
-      await openSelectVehicleModal(true);
+      notifyUnassignedVehicle();
       return;
     }
     if (!primarySchedule) {
-      Alert.alert("No Collection Schedule Assigned", "Wait for Super Admin to assign a collection schedule.");
+      showBannerMsg("No Collection Schedule Assigned", "Wait for Super Admin to assign a collection schedule.", "warning");
+      if (Platform.OS !== "web") {
+        Alert.alert("No Collection Schedule Assigned", "Wait for Super Admin to assign a collection schedule.");
+      }
       return;
     }
     setActionBusy(true);
@@ -290,7 +243,7 @@ export default function DriverDashboard() {
       await loadDashboardData(true);
       router.push("/driver/collection" as any);
     } catch {
-      Alert.alert("Error", "Unable to start collection run. Please try again.");
+      showBannerMsg("Error", "Unable to start collection run. Please try again.", "warning");
     } finally {
       setActionBusy(false);
     }
@@ -298,7 +251,7 @@ export default function DriverDashboard() {
 
   const handleEndRun = async () => {
     if (!assignedTruck) {
-      Alert.alert("No Vehicle Assigned", "Select a vehicle first.");
+      notifyUnassignedVehicle();
       return;
     }
     const doEndRun = async () => {
@@ -372,7 +325,8 @@ export default function DriverDashboard() {
 
   const handleSaveTruckInspection = async () => {
     if (!assignedTruck) {
-      await openSelectVehicleModal(false);
+      setInspectModalVisible(false);
+      notifyUnassignedVehicle();
       return;
     }
     setSavingInspect(true);
@@ -494,35 +448,39 @@ export default function DriverDashboard() {
             </View>
           ) : (
             <>
-              {/* UNIFIED ASSIGNED TRUCK & SCHEDULE CARD (Matches Original Reference Screen 1) */}
+              {/* UNIFIED ASSIGNED TRUCK & SCHEDULE CARD (Super Admin Read-Only Vehicle Assignment) */}
               <View style={styles.heroCard}>
                 {/* Top Pill Row */}
                 <View style={styles.rowBetween}>
-                  <TouchableOpacity
-                    style={styles.truckPill}
-                    activeOpacity={0.8}
-                    onPress={() => openSelectVehicleModal(false)}
-                  >
+                  <View style={styles.truckPill}>
                     <MaterialCommunityIcons name="truck-fast-outline" size={14} color="#15803D" />
                     <Text style={styles.truckPillText}>
                       {assignedTruck
-                        ? `${assignedTruck.truck_number} • ${assignedTruck.plate_number}`
+                        ? `${assignedTruck.truck_number}${assignedTruck.plate_number ? ` • ${assignedTruck.plate_number}` : ""}`
                         : "No Vehicle Assigned"}
                     </Text>
-                  </TouchableOpacity>
+                  </View>
                   <View
                     style={[
                       styles.statusBadge,
-                      isRunActive ? styles.badgeGreen : styles.badgeAmber,
+                      !assignedTruck
+                        ? styles.badgeNeutral
+                        : isRunActive
+                        ? styles.badgeGreen
+                        : styles.badgeAmber,
                     ]}
                   >
                     <Text
                       style={[
                         styles.statusBadgeText,
-                        isRunActive ? styles.badgeTextGreen : styles.badgeTextAmber,
+                        !assignedTruck
+                          ? styles.badgeTextNeutral
+                          : isRunActive
+                          ? styles.badgeTextGreen
+                          : styles.badgeTextAmber,
                       ]}
                     >
-                      {statusPillLabel}
+                      {!assignedTruck ? "UNASSIGNED" : statusPillLabel}
                     </Text>
                   </View>
                 </View>
@@ -530,18 +488,15 @@ export default function DriverDashboard() {
                 {/* Vehicle & Route Main Info */}
                 {!assignedTruck ? (
                   <View style={styles.noVehicleBox}>
+                    <MaterialCommunityIcons name="truck-remove-outline" size={32} color="#9CA3AF" />
                     <Text style={styles.emptyCardTitle}>No Vehicle Assigned</Text>
-                    <TouchableOpacity
-                      style={styles.selectVehicleCta}
-                      onPress={() => openSelectVehicleModal(false)}
-                    >
-                      <MaterialCommunityIcons name="truck-check-outline" size={16} color="#FFFFFF" />
-                      <Text style={styles.selectVehicleCtaText}>Select Vehicle to be Used</Text>
-                    </TouchableOpacity>
+                    <Text style={styles.unassignedInfoText}>
+                      Please contact your administrator to receive a vehicle assignment.
+                    </Text>
                   </View>
                 ) : (
                   <TouchableOpacity
-                    activeOpacity={0.85}
+                    activeOpacity={primarySchedule ? 0.85 : 1}
                     onPress={() => {
                       if (primarySchedule) router.push("/driver/collection" as any);
                     }}
@@ -553,7 +508,16 @@ export default function DriverDashboard() {
                           {primarySchedule?.route_name || assignedTruck.truck_type || assignedTruck.truck_number}
                         </Text>
                         <Text style={styles.heroRouteSub}>
-                          {assignedTruck.truck_type || "Vehicle"} &bull; {assignedBarangayLabel}
+                          {assignedTruck.truck_type || assignedTruck.truck_number}
+                          {assignedTruck.plate_number ? ` (${assignedTruck.plate_number})` : ""}
+                        </Text>
+                        <Text style={styles.vehicleCapacityLine}>
+                          Max Capacity:{" "}
+                          {assignedTruck.max_capacity_tons != null
+                            ? `${Number(assignedTruck.max_capacity_tons).toFixed(2)} tons`
+                            : assignedTruck.capacity || "Not configured"}
+                          {" • "}
+                          {assignedTruck.status_label || assignedTruck.operating_status || "Available"}
                         </Text>
                         <View style={styles.readyLine}>
                           <View
@@ -563,20 +527,12 @@ export default function DriverDashboard() {
                             ]}
                           />
                           <Text style={styles.readyText}>
-                            {isRunActive ? "Collection In Progress — Tap to Open" : "Ready for Run"}
+                            {isRunActive ? "Collection In Progress — Tap to Open" : "Assigned by Super Admin"}
                           </Text>
                         </View>
                       </View>
                       <VehicleIllustration truckType={assignedTruck.truck_type} width={66} height={42} />
                     </View>
-
-                    <TouchableOpacity
-                      style={styles.changeVehicleChip}
-                      onPress={() => openSelectVehicleModal(false)}
-                    >
-                      <MaterialCommunityIcons name="swap-horizontal" size={14} color="#2E7D32" />
-                      <Text style={styles.changeVehicleText}>Select / Change Vehicle</Text>
-                    </TouchableOpacity>
                   </TouchableOpacity>
                 )}
 
@@ -720,91 +676,6 @@ export default function DriverDashboard() {
             </>
           )}
         </ScrollView>
-
-        {/* SCREEN 2: SELECT VEHICLE TO BE USED MODAL (Centered Floating Card matching Reference Screen 2) */}
-        <Modal
-          visible={vehicleModalVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setVehicleModalVisible(false)}
-        >
-          <View style={styles.centeredModalOverlay}>
-            <View style={styles.floatingModalCard}>
-              <View style={styles.modalHeaderRow}>
-                <View style={styles.modalHeaderTitleWrap}>
-                  <MaterialCommunityIcons name="truck-outline" size={20} color="#2E7D32" />
-                  <Text style={styles.modalTitle}>Select Vehicle to be Used</Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setVehicleModalVisible(false)}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  accessibilityLabel="Close modal"
-                >
-                  <MaterialCommunityIcons name="close" size={20} color="#4B5563" />
-                </TouchableOpacity>
-              </View>
-
-              {loadingVehicles ? (
-                <View style={styles.modalLoadingBox}>
-                  <ActivityIndicator size="small" color="#2E7D32" />
-                  <Text style={styles.loadingText}>Loading eligible vehicles from database...</Text>
-                </View>
-              ) : availableVehicles.length === 0 ? (
-                <View style={styles.emptyLogsBox}>
-                  <MaterialCommunityIcons name="truck-remove-outline" size={34} color="#9CA3AF" />
-                  <Text style={styles.emptyCardTitle}>No Vehicle Available. Please contact the administrator.</Text>
-                </View>
-              ) : (
-                <ScrollView style={{ maxHeight: 360 }} showsVerticalScrollIndicator={false}>
-                  {availableVehicles.map((v) => {
-                    const isSelected = selectedVehicleId === v.id;
-                    const capDesc =
-                      v.max_capacity_tons != null
-                        ? `${Number(v.max_capacity_tons).toFixed(2)} tons max`
-                        : v.capacity || "Capacity not set";
-
-                    return (
-                      <TouchableOpacity
-                        key={v.id}
-                        style={[styles.vehicleOptionCard, isSelected && styles.vehicleOptionSelected]}
-                        activeOpacity={0.85}
-                        onPress={() => setSelectedVehicleId(v.id)}
-                      >
-                        <VehicleIllustration truckType={v.truck_type} width={64} height={42} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.vehicleOptionName}>
-                            {v.truck_type || v.truck_number}
-                          </Text>
-                          <Text style={styles.vehicleOptionDesc}>
-                            {v.truck_number} ({v.plate_number}) &bull; {capDesc}
-                          </Text>
-                          {v.is_assigned_to_me && (
-                            <Text style={styles.assignedTag}>Currently Assigned to You</Text>
-                          )}
-                        </View>
-                        <View style={[styles.radioOuter, isSelected && styles.radioOuterSelected]}>
-                          {isSelected && <View style={styles.radioInner} />}
-                        </View>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              )}
-
-              <TouchableOpacity
-                style={[styles.confirmBtn, (!selectedVehicleId || savingVehicle) && styles.confirmBtnDisabled]}
-                disabled={!selectedVehicleId || savingVehicle}
-                onPress={handleConfirmVehicleSelection}
-              >
-                {savingVehicle ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.confirmBtnText}>Confirm</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
 
         {/* RECORD COLLECTION LOG MODAL */}
         <Modal visible={recordModalVisible} transparent animationType="fade" onRequestClose={() => setRecordModalVisible(false)}>
@@ -1018,40 +889,21 @@ const styles = StyleSheet.create({
   statusBadge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999 },
   badgeGreen: { backgroundColor: "#DCFCE7" },
   badgeAmber: { backgroundColor: "#FEF3C7" },
+  badgeNeutral: { backgroundColor: "#F3F4F6" },
   statusBadgeText: { fontSize: 10, fontWeight: "800" },
   badgeTextGreen: { color: "#15803D" },
   badgeTextAmber: { color: "#B45309" },
-  noVehicleBox: { alignItems: "center", paddingVertical: 10, gap: 8 },
-  selectVehicleCta: {
-    backgroundColor: "#2E7D32",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 10,
-  },
-  selectVehicleCtaText: { color: "#FFFFFF", fontSize: 12.5, fontWeight: "700" },
+  badgeTextNeutral: { color: "#6B7280" },
+  noVehicleBox: { alignItems: "center", paddingVertical: 14, gap: 6 },
+  unassignedInfoText: { fontSize: 12, color: "#6B7280", textAlign: "center", lineHeight: 17, paddingHorizontal: 10 },
   heroMainBlock: { gap: 8 },
   heroTitleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   heroRouteTitle: { fontSize: 15.5, fontWeight: "800", color: "#111827" },
   heroRouteSub: { fontSize: 12, color: "#4B5563", marginTop: 2 },
+  vehicleCapacityLine: { fontSize: 11.5, fontWeight: "700", color: "#166534", marginTop: 3 },
   readyLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 5 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   readyText: { fontSize: 11.5, fontWeight: "700", color: "#2E7D32" },
-  changeVehicleChip: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#BBF7D0",
-  },
-  changeVehicleText: { fontSize: 11.5, fontWeight: "700", color: "#2E7D32" },
   cardDivider: { height: 1, backgroundColor: "#EEF2EE" },
   scheduleStrip: { flexDirection: "row", alignItems: "center", gap: 7 },
   scheduleStripText: { flex: 1, fontSize: 12, fontWeight: "700", color: "#1F2937" },

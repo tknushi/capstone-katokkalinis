@@ -359,6 +359,17 @@ export default function DriverActiveCollectionScreen() {
                 <Text style={styles.greenBtnText}>Try Again</Text>
               </TouchableOpacity>
             </View>
+          ) : !assignedTruck ? (
+            <View style={styles.centerCard}>
+              <MaterialCommunityIcons name="truck-remove-outline" size={40} color="#9CA3AF" />
+              <Text style={styles.emptyTitle}>No Vehicle Assigned</Text>
+              <Text style={styles.mutedText}>
+                Please contact your administrator to receive a vehicle assignment.
+              </Text>
+              <TouchableOpacity style={styles.outlineBtn} onPress={() => router.replace("/driver/dashboard" as any)}>
+                <Text style={styles.outlineBtnText}>Back to Dashboard</Text>
+              </TouchableOpacity>
+            </View>
           ) : !activeRoute ? (
             <View style={styles.centerCard}>
               <MaterialCommunityIcons name="truck-check-outline" size={40} color="#9CA3AF" />

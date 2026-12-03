@@ -68,24 +68,24 @@ class Batch4DriverWorkflowIntegrationTest extends TestCase
             'status' => 'available',
         ]);
 
-        // 1. Driver 1 checks available vehicles (sees only unassigned available truck, NOT Driver 2's truck)
+        // 1. Driver 1 CANNOT list available vehicles or self-select a vehicle (removed in Batch 2)
         Sanctum::actingAs($driver1);
-        $vehRes = $this->getJson('/api/driver/vehicles');
-        $vehRes->assertOk()->assertJsonPath('success', true);
-        $vehIds = collect($vehRes->json('vehicles'))->pluck('id')->all();
-        $this->assertContains($availableTruck->id, $vehIds);
-        $this->assertNotContains($otherDriverTruck->id, $vehIds);
+        $this->getJson('/api/driver/vehicles')->assertStatus(404);
+        $this->postJson('/api/driver/select-vehicle', ['truck_id' => $otherDriverTruck->id])->assertStatus(404);
+        $this->postJson('/api/driver/select-vehicle', ['truck_id' => $availableTruck->id])->assertStatus(404);
 
-        // Unauthorized attempt to select Driver 2's vehicle -> 403
-        $this->postJson('/api/driver/select-vehicle', ['truck_id' => $otherDriverTruck->id])
-            ->assertStatus(403);
+        // Super Admin assigns the vehicle to Driver 1
+        Sanctum::actingAs($admin);
+        $this->putJson("/api/trucks/{$availableTruck->id}", [
+            'driver_id' => $driver1->id,
+        ])->assertOk();
 
-        // Driver 1 selects available vehicle
-        $selectRes = $this->postJson('/api/driver/select-vehicle', ['truck_id' => $availableTruck->id]);
-        $selectRes->assertOk()
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('truck.truck_id', $availableTruck->id)
-            ->assertJsonPath('truck.max_capacity_tons', 6.5);
+        // Driver 1 now sees only their Super Admin-assigned vehicle
+        Sanctum::actingAs($driver1);
+        $statusRes = $this->getJson('/api/driver/status')->assertOk();
+        $statusRes->assertJsonPath('my_truck.truck_id', $availableTruck->id)
+            ->assertJsonPath('my_truck.max_capacity_tons', 6.5);
+        $this->assertCount(1, $statusRes->json('drivers'));
 
         // 2. Super Admin creates collection schedule for Barangay 1 & 2 assigned to Driver 1 + Truck
         Sanctum::actingAs($admin);

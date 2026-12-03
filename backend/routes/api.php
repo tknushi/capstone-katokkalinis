@@ -213,8 +213,6 @@ Route::middleware(['auth:sanctum', 'role:driver,super_admin,admin,barangay_admin
     Route::post('/driver/status', [TruckController::class, 'updateDriverTruckStatus']);
     Route::get('/driver/status', [TruckController::class, 'getDriverStatus']);
     Route::get('/driver/schedules', [CollectionRouteController::class, 'driverAssignedSchedules']);
-    Route::get('/driver/vehicles', [TruckController::class, 'availableVehiclesForDriver']);
-    Route::post('/driver/select-vehicle', [TruckController::class, 'selectDriverVehicle']);
     Route::match(['POST', 'PUT'], '/driver/garbage-capacity', [TruckController::class, 'updateDriverGarbageCapacity']);
 
     // Collection schedules can only be created/edited by Super Admin web; drivers update progress only

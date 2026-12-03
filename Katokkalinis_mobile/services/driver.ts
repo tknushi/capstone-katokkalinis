@@ -532,10 +532,15 @@ export interface DriverRouteProgressPayload {
   | "report_issue"
   | "delay_route"
   | "complete_route"
-  | "update_status";
+  | "update_status"
+  | "add_stop"
+  | "update_stop";
   status?: "scheduled" | "ongoing" | "completed" | "delayed";
   stop_order?: number;
   stop_name?: string;
+  old_stop_name?: string;
+  new_stop_name?: string;
+  remove?: boolean;
   duration_minutes?: number;
   completed?: boolean;
   waste_tonnage?: number;

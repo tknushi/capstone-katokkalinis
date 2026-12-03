@@ -253,7 +253,7 @@ Route::middleware(['auth:sanctum', 'role:driver,super_admin,admin,barangay_admin
     Route::post('/driver/select-vehicle', [TruckController::class, 'selectDriverVehicle']);
     Route::match(['POST', 'PUT'], '/driver/garbage-capacity', [TruckController::class, 'updateDriverGarbageCapacity']);
 
-    // Collection schedule creation & editing are restricted to Super Admin web (/collection-routes).
+    // Collection schedules can only be created/edited by Super Admin web; drivers update progress only
     Route::post('/collection-routes/{id}/progress', [CollectionRouteController::class, 'progress']);
     Route::patch('/collection-routes/{id}/progress', [CollectionRouteController::class, 'progress']);
     Route::post('/collection-routes/{id}/scan-qr', [CollectionRouteController::class, 'scanQr']);

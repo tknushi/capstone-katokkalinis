@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Alert,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -411,7 +412,14 @@ export default function DriverProfile() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (Platform.OS === "web") {
+      const ok = typeof window !== "undefined" ? window.confirm("Are you sure you want to log out of your driver account?") : true;
+      if (ok) {
+        await logoutUser(router);
+      }
+      return;
+    }
     Alert.alert(
       "Confirm Logout",
       "Are you sure you want to log out of your driver account?",

@@ -422,15 +422,9 @@ class MobileProfilePersistenceTest extends TestCase
         $attRow = collect($attRes->json('attendance'))->firstWhere('user_id', $driver->id);
         $this->assertSame($driverAvatar, $attRow['user']['role_avatars_urls']['driver'] ?? null);
 
-        // 4. Market Vendors & Inspections APIs reflect Vendor & Inspector mobile photos
-        $venRes = $this->withHeaders($auth)->getJson('/api/vendors')->assertOk();
-        $venRow = collect($venRes->json('vendors'))->firstWhere('vendor_code', 'VND-WEB-01');
-        $this->assertSame($vendorAvatar, $venRow['user']['role_avatars_urls']['vendor'] ?? null);
-
-        $inspRes = $this->withHeaders($auth)->getJson('/api/inspections')->assertOk();
-        $inspRow = collect($inspRes->json('inspections'))->firstWhere('vendor_id', $vendor->id);
-        $this->assertSame($vendorAvatar, $inspRow['vendor']['user']['role_avatars_urls']['vendor'] ?? null);
-        $this->assertSame($inspectorAvatar, $inspRow['inspector']['role_avatars_urls']['inspector'] ?? null);
+        // 4. Legacy Vendor & Inspection endpoints are removed (404)
+        $this->withHeaders($auth)->getJson('/api/vendors')->assertStatus(404);
+        $this->withHeaders($auth)->getJson('/api/inspections')->assertStatus(404);
 
         // 5. Residents (/users?role=resident) & Reports APIs reflect Resident's mobile photo
         $resUsers = $this->withHeaders($auth)->getJson('/api/users?role=resident')->assertOk();

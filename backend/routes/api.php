@@ -6,13 +6,11 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\EmployeeController;
 use App\Http\Controllers\Api\ContractorController;
 use App\Http\Controllers\Api\ReportController;
-use App\Http\Controllers\Api\VendorController;
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\BarangayController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\RoleController;
-use App\Http\Controllers\Api\InspectionController;
 use App\Http\Controllers\Api\TruckController;
 use App\Http\Controllers\Api\TruckLocationController;
 use App\Http\Controllers\Api\CollectionRouteController;
@@ -62,11 +60,6 @@ Route::get('/schedules', [ScheduleController::class, 'index']);
 Route::get('/schedules/next', [ScheduleController::class, 'next']);
 Route::get('/schedules/{id}', [ScheduleController::class, 'show']);
 
-// Sanitized Resident Public Vendor Information & QR Lookup (read-only)
-Route::get('/resident/vendors', [VendorController::class, 'residentIndex']);
-Route::post('/resident/vendors/scan-qr', [VendorController::class, 'residentScanQr'])->middleware('throttle:30,1');
-Route::get('/resident/vendors/{idOrCode}', [VendorController::class, 'residentShow']);
-
 
 /*
 |--------------------------------------------------------------------------
@@ -100,9 +93,6 @@ Route::middleware(['auth:sanctum', SuperAdminMiddleware::class])->group(function
     // Report Resolution & Deletion (CLENRO Super Admin exclusive)
     Route::put('/reports/{id}/status', [ReportController::class, 'updateStatus']);
     Route::delete('/reports/{id}', [ReportController::class, 'destroy']);
-
-    // Vendor Signed QR Regeneration (Super Admin exclusive)
-    Route::post('/vendors/{id}/regenerate-qr', [VendorController::class, 'regenerateQr']);
 
     // Barangay Permanent Deletion (Super Admin exclusive)
     Route::delete('/barangays/{id}', [BarangayController::class, 'destroy']);
@@ -140,12 +130,6 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     Route::patch('/barangays/{id}/toggle-active', [BarangayController::class, 'toggleActive']);
     Route::post('/barangays/{id}/toggle-active', [BarangayController::class, 'toggleActive']);
 
-    // Vendor Administration
-    Route::post('/vendors', [VendorController::class, 'store']);
-    Route::put('/vendors/{id}', [VendorController::class, 'update']);
-    Route::put('/vendors/{id}/status', [VendorController::class, 'updateStatus']);
-    Route::delete('/vendors/{id}', [VendorController::class, 'destroy']);
-
     // Attendance Administration
     Route::get('/attendance', [AttendanceController::class, 'index']);
     Route::patch('/attendance/bulk-archive', [AttendanceController::class, 'bulkArchive']);
@@ -168,11 +152,11 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     Route::post('/schedules/{id}/complete', [ScheduleController::class, 'complete']);
     Route::delete('/schedules/{id}', [ScheduleController::class, 'destroy']);
 
-    // Inspection Approvals & Deletions
-    Route::post('/inspections/{id}/accept-change', [InspectionController::class, 'acceptChange']);
-    Route::post('/inspections/{id}/reject-change', [InspectionController::class, 'rejectChange']);
-    Route::put('/inspections/{id}/decision', [InspectionController::class, 'decision']);
-    Route::delete('/inspections/{id}', [InspectionController::class, 'destroy']);
+    // Feedback Responses & Violations Administration (Admin only)
+    Route::put('/feedback/{id}', [FeedbackController::class, 'respond']);
+    Route::post('/violations', [ViolationController::class, 'store']);
+    Route::put('/violations/{id}/resolve', [ViolationController::class, 'resolve']);
+    Route::put('/violations/{id}/status', [ViolationController::class, 'resolve']);
 
     // Fleet Administration
     Route::get('/contractors', [ContractorController::class, 'index']);
@@ -211,26 +195,6 @@ Route::middleware(['auth:sanctum', AdminMiddleware::class])->group(function () {
     Route::get('/clenro/pileup-reports/{id}', [ClenroPileupReportController::class, 'show']);
     Route::get('/clenro/pileup-reports-analytics', [ClenroPileupReportController::class, 'analytics']);
     Route::get('/clenro/pileup-reports-export', [ClenroPileupReportController::class, 'exportCsv']);
-});
-
-
-/*
-|--------------------------------------------------------------------------
-| INSPECTOR & ADMIN COMPLIANCE ROUTES
-|--------------------------------------------------------------------------
-*/
-
-Route::middleware(['auth:sanctum', 'role:super_admin,admin,barangay_admin,inspector'])->group(function () {
-    Route::get('/vendors', [VendorController::class, 'index']);
-    Route::get('/vendors/{id}', [VendorController::class, 'show']);
-
-    Route::get('/inspections', [InspectionController::class, 'index']);
-    Route::post('/inspections', [InspectionController::class, 'store']);
-    Route::get('/inspections/{id}', [InspectionController::class, 'show']);
-    Route::put('/inspections/{id}', [InspectionController::class, 'update']);
-
-    Route::post('/inspector/verify-vendor-qr', [InspectionController::class, 'verifyVendorQr']);
-    Route::get('/inspector/stats', [InspectionController::class, 'getInspectorStats']);
 });
 
 
@@ -290,17 +254,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/attendance/check-in', [AttendanceController::class, 'checkIn']);
     Route::post('/attendance/check-out', [AttendanceController::class, 'checkOut']);
 
-    // Feedback & Violations
+    // Feedback & Violations (Read / Submit)
     Route::get('/feedback', [FeedbackController::class, 'index']);
     Route::post('/feedback', [FeedbackController::class, 'store']);
-    Route::put('/feedback/{id}', [FeedbackController::class, 'respond']);
     Route::get('/violations', [ViolationController::class, 'index']);
-    Route::post('/violations', [ViolationController::class, 'store']);
-    Route::put('/violations/{id}/resolve', [ViolationController::class, 'resolve']);
-    Route::put('/violations/{id}/status', [ViolationController::class, 'resolve']);
-
-    // Vendor Self-Evaluation (Strictly Authenticated — Fixes Cross-Tenant Leak)
-    Route::get('/vendor/evaluation', [InspectionController::class, 'vendorEvaluation']);
 
     // Authenticated Read-Only Fleet & Route Tracking
     Route::get('/trucks', [TruckController::class, 'index']);

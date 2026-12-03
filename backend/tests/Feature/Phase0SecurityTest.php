@@ -33,8 +33,8 @@ class Phase0SecurityTest extends TestCase
     {
         $this->getJson('/api/activity-logs')->assertStatus(401);
         $this->getJson('/api/attendance')->assertStatus(401);
-        $this->getJson('/api/inspections')->assertStatus(401);
-        $this->getJson('/api/vendor/evaluation')->assertStatus(401);
+        $this->getJson('/api/inspections')->assertStatus(404);
+        $this->getJson('/api/vendor/evaluation')->assertStatus(404);
         $this->getJson('/api/notifications')->assertStatus(401);
         $this->postJson('/api/notifications/broadcast', ['title' => 'x', 'message' => 'y', 'type' => 'advisory'])->assertStatus(401);
         $this->postJson('/api/collection-routes', [])->assertStatus(401);

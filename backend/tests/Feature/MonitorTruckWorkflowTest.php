@@ -471,26 +471,7 @@ class MonitorTruckWorkflowTest extends TestCase
         $this->assertGreaterThanOrEqual(6, $schedRes->json('count'));
         $this->assertLessThanOrEqual(12, $schedQueries, "Expected O(1) batched queries on /api/schedules, got {$schedQueries}");
 
-        // 6. GET /api/resident/vendors batches violations (no 2xN N+1)
-        for ($v = 1; $v <= 6; $v++) {
-            \App\Models\Vendor::create([
-                'barangay_id' => $brgy->id,
-                'vendor_code' => "VEN-PERF-{$v}",
-                'qr_code' => "QR-PERF-{$v}",
-                'business_name' => "Clean Stall {$v}",
-                'owner_name' => "Owner {$v}",
-                'market' => 'Cogon Public Market',
-                'status' => 'active',
-            ]);
-        }
-
-        \Illuminate\Support\Facades\DB::flushQueryLog();
-        \Illuminate\Support\Facades\DB::enableQueryLog();
-        $vendRes = $this->getJson('/api/resident/vendors')->assertOk()->assertJsonPath('success', true);
-        $vendQueries = count(\Illuminate\Support\Facades\DB::getQueryLog());
-        \Illuminate\Support\Facades\DB::disableQueryLog();
-
-        $this->assertGreaterThanOrEqual(6, $vendRes->json('count'));
-        $this->assertLessThanOrEqual(8, $vendQueries, "Expected O(1) batched queries on /api/resident/vendors, got {$vendQueries}");
+        // 6. Legacy public /api/resident/vendors endpoint is removed (404)
+        $this->getJson('/api/resident/vendors')->assertStatus(404);
     }
 }

@@ -137,42 +137,19 @@ class Phase1ContractParityTest extends TestCase
         $delRes->assertStatus(200)->assertJsonPath('success', true);
     }
 
-    public function test_inspection_persists_photo_upload_and_admin_direct_update(): void
+    public function test_vendor_and_inspector_endpoints_are_removed(): void
     {
-        Storage::fake('public');
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->getJson('/api/inspections')
+            ->assertStatus(404);
 
-        $pngBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->getJson('/api/vendors')
+            ->assertStatus(404);
 
-        $createRes = $this->actingAs($this->inspector, 'sanctum')
-            ->postJson('/api/inspections', [
-                'vendor_id' => $this->vendor->id,
-                'inspector_id' => $this->inspector->id,
-                'hygiene_system' => 90,
-                'condition_of_premises' => 80,
-                'notes' => 'Clean stall surfaces',
-                'status' => 'completed',
-                'photo' => $pngBase64,
-            ]);
-
-        $createRes->assertStatus(201)->assertJsonPath('success', true);
-        $photoUrl = $createRes->json('inspection.photo_url');
-        $this->assertNotEmpty($photoUrl);
-
-        $inspectionId = $createRes->json('inspection.id');
-
-        $updateRes = $this->actingAs($this->superAdmin, 'sanctum')
-            ->putJson("/api/inspections/{$inspectionId}", [
-                'hygiene_system' => 95,
-                'condition_of_premises' => 95,
-                'status' => 'reviewed',
-                'notes' => 'Verified on central review',
-                'is_admin_direct' => true,
-            ]);
-
-        $updateRes->assertStatus(200)
-            ->assertJsonPath('success', true)
-            ->assertJsonPath('inspection.total_score', 95)
-            ->assertJsonPath('inspection.status', 'reviewed');
+        $this->actingAs($this->superAdmin, 'sanctum')
+            ->postJson('/api/inspections', [])
+            ->assertStatus(404);
     }
 
     public function test_feedback_respond_and_violation_resolve_endpoints(): void

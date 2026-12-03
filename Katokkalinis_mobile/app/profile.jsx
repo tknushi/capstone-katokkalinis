@@ -8,6 +8,7 @@ import {
   Alert,
   Dimensions,
   Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Switch,
@@ -402,7 +403,14 @@ export default function Profile() {
     Alert.alert("Profile Photo", "Choose photo source:", actions);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (Platform.OS === "web") {
+      const ok = typeof window !== "undefined" ? window.confirm("Are you sure you want to log out of your account?") : true;
+      if (ok) {
+        await logoutUser(router);
+      }
+      return;
+    }
     Alert.alert(
       "Confirm Logout",
       "Are you sure you want to log out of your account?",

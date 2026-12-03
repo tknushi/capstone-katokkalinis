@@ -68,8 +68,8 @@ function safeString(val, fallback = "") {
   return fallback;
 }
 
-function extractBarangayName(item, fallback = "Barangay 12") {
-  if (!item) return safeString(fallback, "Barangay 12");
+function extractBarangayName(item, fallback = "Unassigned Barangay") {
+  if (!item) return safeString(fallback, "Unassigned Barangay");
   if (typeof item === "string") return item;
   if (typeof item.barangay_name === "string" && item.barangay_name.trim()) {
     return item.barangay_name.trim();
@@ -83,7 +83,7 @@ function extractBarangayName(item, fallback = "Barangay 12") {
   if (typeof item.name === "string" && item.name.trim()) {
     return item.name.trim();
   }
-  return safeString(fallback, "Barangay 12");
+  return safeString(fallback, "Unassigned Barangay");
 }
 
 function extractRouteName(item, fallbackRouteNumber = 1) {
@@ -109,7 +109,7 @@ function extractTruckLabel(item, fallbackTruck = null) {
 
   if (!truckObj) {
     if (item && typeof item.truck === "string") return item.truck;
-    return "TRK-02 (KAL-102)";
+    return "Unassigned Vehicle";
   }
 
   const num = safeString(truckObj.truck_number, "");
@@ -117,7 +117,7 @@ function extractTruckLabel(item, fallbackTruck = null) {
   if (num && plate) return `${num} (${plate})`;
   if (plate) return plate;
   if (num) return num;
-  return safeString(truckObj.name, "TRK-02 (KAL-102)");
+  return safeString(truckObj.name, "Unassigned Vehicle");
 }
 
 function formatTime12(timeStr) {

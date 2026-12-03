@@ -155,54 +155,42 @@
 
                         <div class="exec-kpi-card" id="kpi-card-markets">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label" id="kpi-markets-label">MARKET HUBS</span>
+                                <span class="exec-kpi-label" id="kpi-markets-label">ARCHIVED ACCOUNTS</span>
                                 <div class="exec-icon-circle purple">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
                                 <span class="exec-kpi-val" id="stat-archived-markets">0</span>
-                                <span class="exec-tag purple" id="stat-archived-vendors">0 Vendors</span>
+                                <span class="exec-tag purple" id="stat-archived-vendors">Archived</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span id="kpi-markets-sub">Registered hubs</span>
-                                <span class="bold-green">Active</span>
+                                <span id="kpi-markets-sub">Inactive user roster</span>
+                                <span class="bold-green">Retained</span>
                             </div>
                         </div>
 
                         <div class="exec-kpi-card">
                             <div class="exec-kpi-top">
-                                <span class="exec-kpi-label" id="kpi-inspections-label">COMPLETED AUDITS</span>
+                                <span class="exec-kpi-label" id="kpi-inspections-label">TOTAL ACCOUNTS</span>
                                 <div class="exec-icon-circle amber">
                                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                                 </div>
                             </div>
                             <div class="exec-kpi-mid">
                                 <span class="exec-kpi-val" id="stat-archived-inspections">0</span>
-                                <span class="exec-tag amber">RA 9003</span>
+                                <span class="exec-tag amber">Directory</span>
                             </div>
                             <div class="exec-kpi-bottom">
-                                <span id="kpi-inspections-sub">Sanitation ledger</span>
-                                <span class="bold-green">Retained</span>
+                                <span id="kpi-inspections-sub">Registered directory</span>
+                                <span class="bold-green">Active</span>
                             </div>
                         </div>
-                    </div>
-
-                    <div class="card module-card" id="market-records-card" style="display: none;">
-                        <div class="card-header">
-                            <div class="card-header-left">
-                                <h3 style="margin: 0;">Market Records</h3>
-                                <span class="module-count-pill blue">Registered Markets</span>
-                            </div>
-                            <span class="module-card-subtitle">Registered market locations and vendor membership</span>
-                        </div>
-                        <div id="market-records" class="market-records"><p>Loading market records...</p></div>
                     </div>
 
                     <div class="module-tabs-bar" style="margin-bottom: 0;">
                         <button class="module-tab-btn tab-btn active" id="tab-btn-reports" onclick="switchTab('reports')">Resolved Reports</button>
                         <button class="module-tab-btn tab-btn" id="tab-btn-routes" onclick="switchTab('routes')">Completed Collection Routes</button>
-                        <button class="module-tab-btn tab-btn" id="tab-btn-inspections" style="display: none;" onclick="switchTab('inspections')">Completed Inspections</button>
                         <button class="module-tab-btn tab-btn" id="tab-btn-users" onclick="switchTab('users')">Archived Accounts</button>
                     </div>
 
@@ -226,16 +214,6 @@
                         </table>
                     </div>
 
-                    <div class="card tab-panel" id="panel-inspections">
-                        <div class="card-header"><h3 style="margin: 0;">Completed Market Sanitation Inspections</h3></div>
-                        <table class="table">
-                            <thead>
-                                <tr><th>ID</th><th>Vendor</th><th>Market / Barangay</th><th>Score</th><th>Inspected On</th></tr>
-                            </thead>
-                            <tbody id="inspections-body"><tr><td colspan="5">Loading...</td></tr></tbody>
-                        </table>
-                    </div>
-
                     <div class="card tab-panel" id="panel-users">
                         <div class="card-header"><h3 style="margin: 0;">Archived User Accounts</h3></div>
                         <table class="table">
@@ -252,61 +230,11 @@
 
     <script src="js/app.js"></script>
     <script>
-        const isSuperAdminRole = () => (typeof getUserRole === 'function' && getUserRole() === 'super_admin');
-
         function switchTab(name) {
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             document.getElementById(`panel-${name}`)?.classList.add('active');
             document.getElementById(`tab-btn-${name}`)?.classList.add('active');
-        }
-
-        async function loadMarketRecords(forceFresh = false) {
-            if (!isSuperAdminRole()) return;
-            const container = document.getElementById('market-records');
-            try {
-                const res = await apiRequest('/vendors', 'GET', null, forceFresh ? { fresh: true } : {});
-                const vendors = res.vendors || [];
-                const markets = vendors.reduce((result, vendor) => {
-                    const key = vendor.market || 'Unassigned Market';
-                    result[key] = result[key] || { name: key, location: vendor.address || vendor.barangay?.name || 'Cagayan de Oro City', members: [] };
-                    result[key].members.push(vendor);
-                    return result;
-                }, {});
-                window._archiveMarkets = Object.values(markets);
-                const records = window._archiveMarkets;
-
-                document.getElementById('stat-archived-markets').textContent = String(records.length);
-                document.getElementById('stat-archived-vendors').textContent = `${vendors.length} Vendors`;
-
-                container.innerHTML = records.length ? records.map((market, idx) => `
-                    <article class="market-record">
-                        <div>
-                            <strong>${escapeHtml(market.name)}</strong>
-                            <span>${escapeHtml(market.location)}</span>
-                            <span>${market.members.length} registered member${market.members.length === 1 ? '' : 's'}</span>
-                        </div>
-                        <div class="market-actions">
-                            <button class="btn-sm btn-outline-action" type="button" onclick="showMarketMembersByIdx(${idx})">Member List</button>
-                        </div>
-                    </article>`).join('') : '<p class="empty-state">No market records recorded yet.</p>';
-            } catch (error) {
-                container.innerHTML = `<p class="empty-state">Unable to load market records: ${escapeHtml(error.message)}</p>`;
-            }
-        }
-
-        function showMarketMembersByIdx(idx) {
-            const market = (window._archiveMarkets || [])[idx];
-            if (!market) return;
-            const items = (market.members || []).map(m => `${m.owner_name || 'Vendor'} · ${m.business_name || '-'}`);
-            showAlertDialog({
-                badge: 'Records & Archives',
-                variant: 'info',
-                title: market.name,
-                message: items.length ? `${items.length} registered market member(s):` : 'No members recorded for this market yet.',
-                items,
-                confirmText: 'Close'
-            });
         }
 
         async function loadResolvedReports(forceFresh = false) {
@@ -343,31 +271,6 @@
             }
         }
 
-        async function loadCompletedInspections(forceFresh = false) {
-            if (!isSuperAdminRole()) return;
-            const tbody = document.getElementById('inspections-body');
-            try {
-                const res = await apiRequest('/inspections?status=completed', 'GET', null, forceFresh ? { fresh: true } : {});
-                const data = res.inspections || [];
-                document.getElementById('stat-archived-inspections').textContent = String(data.length);
-                if (!data.length) {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">No completed inspections yet.</td></tr>';
-                    return;
-                }
-                tbody.innerHTML = data.map(item => `
-                    <tr>
-                        <td><span class="doc-chip">#${item.id}</span></td>
-                        <td><span class="cell-primary">${(item.vendor && escapeHtml(item.vendor.business_name)) || '-'}</span></td>
-                        <td>${escapeHtml(item.vendor?.market || item.vendor?.barangay?.name || '-')}</td>
-                        <td><span class="score-pill ${(Number(item.total_score) || 0) < 70 ? 'score-pill-bad' : 'score-pill-good'}">${Number(item.total_score) || 0}%</span></td>
-                        <td><span class="cell-sub" style="margin-top:0;">${item.inspected_at ? String(item.inspected_at).substring(0, 10) : '-'}</span></td>
-                    </tr>
-                `).join('');
-            } catch (error) {
-                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">Unable to load completed inspections.</td></tr>`;
-            }
-        }
-
         async function loadCompletedRoutes(forceFresh = false) {
             const tbody = document.getElementById('routes-body');
             try {
@@ -399,11 +302,9 @@
                 const res = await apiRequest('/users', 'GET', null, forceFresh ? { fresh: true } : {});
                 const allUsers = res.users || [];
                 const archived = allUsers.filter(u => Boolean(u.is_archived || u.archived_at));
-                if (!isSuperAdminRole()) {
-                    document.getElementById('stat-archived-markets').textContent = String(archived.length);
-                    document.getElementById('stat-archived-vendors').textContent = 'Archived';
-                    document.getElementById('stat-archived-inspections').textContent = String(allUsers.length);
-                }
+                document.getElementById('stat-archived-markets').textContent = String(archived.length);
+                document.getElementById('stat-archived-vendors').textContent = 'Archived';
+                document.getElementById('stat-archived-inspections').textContent = String(allUsers.length);
                 if (!archived.length) {
                     tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:20px; color:var(--text-muted);">No archived accounts found.</td></tr>';
                     return;
@@ -423,29 +324,11 @@
         }
 
         function refreshArchives() {
-            const tasks = [loadResolvedReports(true), loadCompletedRoutes(true), loadArchivedUsers(true)];
-            if (isSuperAdminRole()) {
-                tasks.push(loadMarketRecords(true), loadCompletedInspections(true));
-            }
-            Promise.all(tasks);
+            Promise.all([loadResolvedReports(true), loadCompletedRoutes(true), loadArchivedUsers(true)]);
         }
 
         document.addEventListener('DOMContentLoaded', () => {
-            const superMode = isSuperAdminRole();
-            if (superMode) {
-                document.getElementById('market-records-card').style.display = 'block';
-                document.getElementById('tab-btn-inspections').style.display = 'inline-flex';
-            } else {
-                document.getElementById('kpi-markets-label').textContent = 'ARCHIVED ACCOUNTS';
-                document.getElementById('kpi-markets-sub').textContent = 'Inactive user roster';
-                document.getElementById('kpi-inspections-label').textContent = 'TOTAL ACCOUNTS';
-                document.getElementById('kpi-inspections-sub').textContent = 'Registered directory';
-            }
-            const tasks = [loadResolvedReports(false), loadCompletedRoutes(false), loadArchivedUsers(false)];
-            if (superMode) {
-                tasks.push(loadMarketRecords(false), loadCompletedInspections(false));
-            }
-            Promise.all(tasks);
+            Promise.all([loadResolvedReports(false), loadCompletedRoutes(false), loadArchivedUsers(false)]);
         });
     </script>
 </body>

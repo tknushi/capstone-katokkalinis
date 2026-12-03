@@ -3279,8 +3279,8 @@
             const routeTitle = report.route_name || `Route #${report.id}`;
             const driverName = report.assigned_personnel?.name || report.truck?.driver?.name || 'Assigned Driver';
             const vehicle = report.assigned_vehicle || report.truck || {};
-            const truckNumber = vehicle.truck_number || 'TRK-01';
-            const plateNumber = vehicle.plate_number || 'KAL-101';
+            const truckNumber = vehicle.truck_number || 'Unassigned';
+            const plateNumber = vehicle.plate_number || '--';
             const startLoc = report.start_location || 'Dispatch Point';
             const endLoc = report.end_location || 'Waste Disposal Facility';
             const dateFormatted = report.collection_date ? String(report.collection_date).substring(0, 10) : '-';

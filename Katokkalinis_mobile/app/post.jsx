@@ -33,7 +33,7 @@ export default function Post() {
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [selectedBarangay, setSelectedBarangay] = useState(BARANGAYS_1_TO_40[11]);
+  const [selectedBarangay, setSelectedBarangay] = useState(BARANGAYS_1_TO_40[0]);
   const [selectedCategory, setSelectedCategory] = useState(issueCategories[0].id);
   const [photoUri, setPhotoUri] = useState(null);
   const [photoBase64, setPhotoBase64] = useState(null);
@@ -64,13 +64,22 @@ export default function Post() {
     loadStoredData();
   }, []);
 
+  const notifyUser = (titleText, msgText, onOk) => {
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined") window.alert(`${titleText}: ${msgText}`);
+      if (onOk) onOk();
+    } else {
+      Alert.alert(titleText, msgText, onOk ? [{ text: "OK", onPress: onOk }] : undefined);
+    }
+  };
+
   const handleReport = async () => {
     if (!title.trim()) {
-      Alert.alert("Missing Title", "Please provide a short title for the report.");
+      notifyUser("Missing Title", "Please provide a short title for the report.");
       return;
     }
     if (!description.trim()) {
-      Alert.alert("Missing Description", "Please describe the situation or location details.");
+      notifyUser("Missing Description", "Please describe the situation or location details.");
       return;
     }
 
@@ -108,21 +117,16 @@ export default function Post() {
           console.warn("Could not update local report count:", e);
         }
 
-        Alert.alert(
+        notifyUser(
           "Report Submitted",
           "Your report has been logged and sent to municipal sanitation dispatchers.",
-          [
-            {
-              text: "OK",
-              onPress: () => router.back(),
-            },
-          ]
+          () => router.back()
         );
       } else {
-        Alert.alert("Error", response.message || "Failed to submit report.");
+        notifyUser("Error", response.message || "Failed to submit report.");
       }
     } catch (_error) {
-      Alert.alert("Error", "An unexpected error occurred while connecting.");
+      notifyUser("Error", "An unexpected error occurred while connecting.");
     } finally {
       setLoading(false);
     }

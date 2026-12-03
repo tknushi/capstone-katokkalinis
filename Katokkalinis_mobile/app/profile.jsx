@@ -446,9 +446,7 @@ export default function Profile() {
         <TouchableOpacity onPress={() => router.back()} style={{ padding: 4 }}>
           <Ionicons name="arrow-back" size={24} color="#1E331B" />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>
-          {role === "vendor" ? "Vendor Profile" : "Resident Profile"}
-        </Text>
+        <Text style={styles.headerTitle}>Resident Profile</Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -482,55 +480,29 @@ export default function Profile() {
           <View style={styles.badgeRow}>
             <View style={styles.roleBadge}>
               <Ionicons
-                name={role === "vendor" ? "storefront-outline" : "home-outline"}
+                name="home-outline"
                 size={14}
                 color="#2E7D32"
                 style={{ marginRight: 4 }}
               />
-              <Text style={styles.roleBadgeText}>
-                {role === "vendor" ? "Registered Vendor" : "Barangay Resident"}
-              </Text>
+              <Text style={styles.roleBadgeText}>Barangay Resident</Text>
             </View>
             <View style={styles.idBadge}>
               <Text style={styles.idBadgeText}>ID: {vendorId}</Text>
             </View>
           </View>
 
-          {/* VENDOR METRICS */}
-          {role === "vendor" ? (
-            <View style={styles.statsContainer}>
-              <View style={styles.statItem}>
-                <Text style={styles.statNumber}>{sanitationScore}</Text>
-                <Text style={styles.statLabel}>Sanitation Score</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={[styles.statNumber, { color: parseInt(complianceScore, 10) >= 85 ? "#2E7D32" : (parseInt(complianceScore, 10) >= 70 ? "#1976D2" : "#DC2626") }]}>
-                  {complianceScore}
-                </Text>
-                <Text style={styles.statLabel}>Compliance ({complianceGrade})</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={[styles.statNumber, { color: violationsCount > 0 ? "#DC2626" : "#2E7D32" }]}>
-                  {violationsCount}
-                </Text>
-                <Text style={styles.statLabel}>Violations</Text>
-              </View>
+          <View style={styles.statsContainer}>
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: "#2E7D32" }]}>{reportsCount}</Text>
+              <Text style={styles.statLabel}>Reports Submitted</Text>
             </View>
-          ) : (
-            <View style={styles.statsContainer}>
-              <View style={styles.statItem}>
-                <Text style={[styles.statNumber, { color: "#2E7D32" }]}>{reportsCount}</Text>
-                <Text style={styles.statLabel}>Reports Submitted</Text>
-              </View>
-              <View style={styles.statDivider} />
-              <View style={styles.statItem}>
-                <Text style={[styles.statNumber, { color: "#1E331B" }]}>Active</Text>
-                <Text style={styles.statLabel}>Account Status</Text>
-              </View>
+            <View style={styles.statDivider} />
+            <View style={styles.statItem}>
+              <Text style={[styles.statNumber, { color: "#1E331B" }]}>Active</Text>
+              <Text style={styles.statLabel}>Account Status</Text>
             </View>
-          )}
+          </View>
         </View>
 
         {/* MENU SECTIONS */}
@@ -546,7 +518,7 @@ export default function Profile() {
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>View Profile</Text>
-              <Text style={styles.menuSub}>Personal & stall business details</Text>
+              <Text style={styles.menuSub}>Personal &amp; barangay details</Text>
             </View>
             <Ionicons name="chevron-forward" size={22} color="#888" />
           </TouchableOpacity>
@@ -571,24 +543,6 @@ export default function Profile() {
             </View>
             <Ionicons name="chevron-forward" size={22} color="#888" />
           </TouchableOpacity>
-
-          {/* VENDOR SANITATION & COMPLIANCE HISTORY */}
-          {role === "vendor" && (
-            <TouchableOpacity
-              style={styles.menuItem}
-              activeOpacity={0.7}
-              onPress={() => setComplianceModalVisible(true)}
-            >
-              <View style={[styles.iconBox, { backgroundColor: "#E0F2F1" }]}>
-                <Ionicons name="shield-checkmark-outline" size={22} color="#00796B" />
-              </View>
-              <View style={styles.menuTextBox}>
-                <Text style={styles.menuTitle}>Sanitation & Compliance</Text>
-                <Text style={styles.menuSub}>Grades, inspections & violation records</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={22} color="#888" />
-            </TouchableOpacity>
-          )}
 
           {/* 3. SECURITY */}
           <TouchableOpacity
@@ -617,41 +571,25 @@ export default function Profile() {
             </View>
             <View style={styles.menuTextBox}>
               <Text style={styles.menuTitle}>Notification Settings</Text>
-              <Text style={styles.menuSub}>Collection & inspection alerts</Text>
+              <Text style={styles.menuSub}>Collection &amp; reminder alerts</Text>
             </View>
             <Ionicons name="chevron-forward" size={22} color="#888" />
           </TouchableOpacity>
 
-          {/* 5. ACTIVITY HISTORY */}
-          <TouchableOpacity
-            style={styles.menuItem}
-            activeOpacity={0.7}
-            onPress={() => setActivityModalVisible(true)}
-          >
-            <View style={[styles.iconBox, { backgroundColor: "#EFEBE9" }]}>
-              <Ionicons name="time-outline" size={22} color="#5D4037" />
-            </View>
-            <View style={styles.menuTextBox}>
-              <Text style={styles.menuTitle}>Activity History</Text>
-              <Text style={styles.menuSub}>Recent transactions and waste drop-offs</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={22} color="#888" />
-          </TouchableOpacity>
-
-          {/* 6. LOGOUT */}
+          {/* 5. SUBMITTED REPORTS */}
           <TouchableOpacity
             style={[styles.menuItem, { borderBottomWidth: 0 }]}
             activeOpacity={0.7}
-            onPress={handleLogout}
+            onPress={() => router.push("/report")}
           >
-            <View style={[styles.iconBox, { backgroundColor: "#FFEBEE" }]}>
-              <Ionicons name="log-out-outline" size={22} color="#D32F2F" />
+            <View style={[styles.iconBox, { backgroundColor: "#EFEBE9" }]}>
+              <Ionicons name="document-text-outline" size={22} color="#2E7D32" />
             </View>
             <View style={styles.menuTextBox}>
-              <Text style={[styles.menuTitle, { color: "#D32F2F" }]}>Logout</Text>
-              <Text style={styles.menuSub}>Sign out of this device</Text>
+              <Text style={styles.menuTitle}>Submitted Reports</Text>
+              <Text style={styles.menuSub}>View your community sanitation reports</Text>
             </View>
-            <Ionicons name="chevron-forward" size={22} color="#D32F2F" />
+            <Ionicons name="chevron-forward" size={22} color="#888" />
           </TouchableOpacity>
         </View>
 
@@ -961,26 +899,13 @@ export default function Profile() {
               />
             </View>
 
-            <View style={styles.toggleRow}>
-              <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={styles.toggleTitle}>Inspection & Sanitation Alerts</Text>
-                <Text style={styles.toggleSub}>Receive alerts on scheduled audits and ratings</Text>
-              </View>
-              <Switch
-                value={inspectionAlerts}
-                onValueChange={setInspectionAlerts}
-                trackColor={{ false: "#ccc", true: "#7ED957" }}
-                thumbColor={inspectionAlerts ? "#4CAF50" : "#f4f3f4"}
-              />
-            </View>
-
             <TouchableOpacity
               style={styles.modalCloseButton}
               onPress={async () => {
                 try {
                   await AsyncStorage.setItem(
                     "@katok_notif_prefs_v1",
-                    JSON.stringify({ collectionAlerts, pushNotifs, inspectionAlerts })
+                    JSON.stringify({ collectionAlerts, pushNotifs })
                   );
                 } catch { }
                 setNotifModalVisible(false);

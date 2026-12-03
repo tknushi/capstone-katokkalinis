@@ -256,7 +256,6 @@ export default function Schedule() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [reminderActive, setReminderActive] = useState(false);
 
   const selectedBarangayName = extractBarangayName(selectedBarangay, "Unassigned Barangay");
   const selectedBarangayId = Number(selectedBarangay?.id) || 1;
@@ -288,12 +287,6 @@ export default function Schedule() {
     };
     initBarangay();
   }, []);
-
-  useEffect(() => {
-    AsyncStorage.getItem(`@schedule_reminder_${selectedBarangayId}`)
-      .then((val) => setReminderActive(val === "true"))
-      .catch(() => { });
-  }, [selectedBarangayId]);
 
   const loadSchedulesAndRoutes = useCallback(
     async (isSilent = false) => {
@@ -348,20 +341,6 @@ export default function Schedule() {
     setRefreshing(true);
     await loadSchedulesAndRoutes(true);
     setRefreshing(false);
-  };
-
-  const toggleReminder = async () => {
-    const nextState = !reminderActive;
-    setReminderActive(nextState);
-    try {
-      await AsyncStorage.setItem(`@schedule_reminder_${selectedBarangayId}`, String(nextState));
-    } catch { }
-    Alert.alert(
-      nextState ? "Push Reminder Enabled" : "Reminder Disabled",
-      nextState
-        ? `You will receive a push notification alert before scheduled collections in ${selectedBarangayName}.`
-        : `Collection reminders turned off for ${selectedBarangayName}.`
-    );
   };
 
   const filteredRoutes = useMemo(() => {
@@ -618,13 +597,13 @@ export default function Schedule() {
         <View style={styles.topRightActions}>
           <TouchableOpacity
             style={styles.calendarActionButton}
-            onPress={toggleReminder}
+            onPress={() => router.push("/notifications")}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
             <MaterialCommunityIcons
-              name={reminderActive ? "bell-ring" : "bell-outline"}
+              name="bell-outline"
               size={20}
-              color={reminderActive ? "#2E7D32" : "#455E42"}
+              color="#455E42"
             />
           </TouchableOpacity>
         </View>
@@ -711,16 +690,6 @@ export default function Schedule() {
                 {selectedBarangayName} • {extractRouteName(featuredRoute)}
               </Text>
             </View>
-            <TouchableOpacity style={styles.newRouteBannerBtn} onPress={toggleReminder}>
-              <MaterialCommunityIcons
-                name={reminderActive ? "bell-check" : "bell-plus-outline"}
-                size={15}
-                color="#FFFFFF"
-              />
-              <Text style={styles.newRouteBannerBtnText}>
-                {reminderActive ? "Alerts On" : "Notify Me"}
-              </Text>
-            </TouchableOpacity>
           </View>
 
           <View style={styles.featuredBulletsBox}>

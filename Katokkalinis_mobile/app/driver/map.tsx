@@ -3,7 +3,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Linking,
   Platform,
   RefreshControl,
   ScrollView,
@@ -155,21 +154,6 @@ export default function DriverRouteMapScreen() {
     const bbox = `${(coords.lng - d).toFixed(6)},${(coords.lat - d).toFixed(6)},${(coords.lng + d).toFixed(6)},${(coords.lat + d).toFixed(6)}`;
     return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}`;
   }, [coords]);
-
-  const handleOpenExternalMaps = async () => {
-    if (!coords) return;
-    const url = `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
-    try {
-      await Linking.openURL(url);
-    } catch {
-      setBanner({
-        visible: true,
-        title: "Unable to Open Maps",
-        message: "Could not launch external maps application.",
-        type: "warning",
-      });
-    }
-  };
 
   const badge = getStatusBadgeColors(activeRoute?.status || "scheduled");
   const barangayLabel =
@@ -356,13 +340,6 @@ export default function DriverRouteMapScreen() {
                         : "Coordinates not yet configured for this barangay."}
                     </Text>
                   </View>
-                )}
-
-                {coords && (
-                  <TouchableOpacity style={styles.openMapsBtn} onPress={handleOpenExternalMaps}>
-                    <MaterialCommunityIcons name="directions" size={17} color="#15803D" />
-                    <Text style={styles.openMapsBtnText}>Open Turn-by-Turn Navigation</Text>
-                  </TouchableOpacity>
                 )}
               </View>
 
@@ -572,18 +549,6 @@ const styles = StyleSheet.create({
   },
   nativeMapTitle: { fontSize: 14, fontWeight: "800", color: "#14532D" },
   nativeMapSub: { fontSize: 12, color: "#4B5563", textAlign: "center" },
-  openMapsBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    backgroundColor: "#F0FDF4",
-    borderWidth: 1,
-    borderColor: "#BBF7D0",
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  openMapsBtnText: { fontSize: 12.5, fontWeight: "800", color: "#15803D" },
   stopsList: { gap: 8 },
   stopRow: {
     flexDirection: "row",

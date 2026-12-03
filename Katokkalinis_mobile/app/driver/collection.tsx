@@ -342,7 +342,17 @@ export default function DriverActiveCollectionScreen() {
 
         {/* COMPACT HEADER (Matches Reference Screen 3) */}
         <View style={styles.header}>
-          <KatokLogo variant="header" />
+          <View style={styles.headerLeft}>
+            <TouchableOpacity
+              style={styles.backBtn}
+              onPress={() => router.replace("/driver/dashboard" as any)}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Back to Driver Dashboard"
+            >
+              <MaterialCommunityIcons name="arrow-left" size={20} color="#1F2937" />
+            </TouchableOpacity>
+            <KatokLogo variant="header" />
+          </View>
           <View style={styles.headerRight}>
             <TouchableOpacity style={styles.iconBtn} onPress={() => router.push("/notifications" as any)}>
               <MaterialCommunityIcons name="bell-outline" size={21} color="#1F2937" />
@@ -806,6 +816,15 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderBottomWidth: 1,
     borderBottomColor: "#E5EFE4",
+  },
+  headerLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
+  backBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#F3F4F6",
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerRight: { flexDirection: "row", alignItems: "center", gap: 8 },
   iconBtn: { padding: 5, position: "relative" },

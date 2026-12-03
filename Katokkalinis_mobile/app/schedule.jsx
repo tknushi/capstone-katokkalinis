@@ -1,10 +1,11 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -333,9 +334,17 @@ export default function Schedule() {
     [selectedBarangayId, selectedBarangayName]
   );
 
-  useEffect(() => {
-    loadSchedulesAndRoutes();
-  }, [loadSchedulesAndRoutes]);
+  useFocusEffect(
+    useCallback(() => {
+      loadSchedulesAndRoutes();
+      const interval = setInterval(() => {
+        if (AppState.currentState === "active") {
+          loadSchedulesAndRoutes(true);
+        }
+      }, 30000);
+      return () => clearInterval(interval);
+    }, [loadSchedulesAndRoutes])
+  );
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -352,35 +361,8 @@ export default function Schedule() {
     if (filteredRoutes.length > 0) return filteredRoutes[0];
     if (collectionRoutes.length > 0) return collectionRoutes[0];
     if (schedules.length > 0) return schedules[0];
-    const fallbackCalc = calculateRouteScheduleClient({
-      startLocation: "Barangay Hall",
-      endLocation: "Sanitation Facility",
-      startTime: "09:00",
-      stops: [
-        { name: "First Collection Point", duration_minutes: 40 },
-        { name: "Second Collection Point", duration_minutes: 40 },
-        { name: "Final Collection Point", duration_minutes: 40 },
-      ],
-      distanceKm: 15,
-      defaultStopDurationMinutes: 40,
-    });
-    return {
-      id: "featured-default",
-      route_name: `${selectedBarangayName} Collection Route`,
-      barangay_name: selectedBarangayName,
-      start_location: "Barangay Hall",
-      end_location: "Sanitation Facility",
-      collection_date: getManilaTodayString(),
-      start_time: "09:00",
-      start_time_formatted: fallbackCalc.start_time_formatted,
-      estimated_duration: fallbackCalc.estimated_duration,
-      estimated_duration_minutes: fallbackCalc.estimated_duration_minutes,
-      estimated_arrival_formatted: fallbackCalc.estimated_arrival_formatted,
-      collection_stops: fallbackCalc.stops,
-      timeline: fallbackCalc.timeline,
-      status: "scheduled",
-    };
-  }, [filteredRoutes, collectionRoutes, schedules, selectedBarangayName]);
+    return null;
+  }, [filteredRoutes, collectionRoutes, schedules]);
 
   const renderTimelineBlock = (timelineItems = []) => {
     if (!Array.isArray(timelineItems) || timelineItems.length === 0) return null;
@@ -681,44 +663,56 @@ export default function Schedule() {
           />
         </View>
 
-        {/* COLLECTION SCHEDULE OVERVIEW CARD (Resident Read-Only View) */}
+        {/* COLLECTION SCHEDULE OVERVIEW CARD (Resident Read-Only View — Live Super Admin Data) */}
         <View style={styles.featuredScheduleBanner}>
           <View style={styles.featuredHeaderRow}>
             <View style={{ flex: 1 }}>
               <Text style={styles.featuredOverline}>BARANGAY COLLECTION SCHEDULE</Text>
               <Text style={styles.featuredMainTitle}>
-                {selectedBarangayName} • {extractRouteName(featuredRoute)}
+                {featuredRoute
+                  ? `${selectedBarangayName} • ${extractRouteName(featuredRoute)}`
+                  : `${selectedBarangayName} • No Schedule Assigned`}
               </Text>
             </View>
           </View>
 
-          <View style={styles.featuredBulletsBox}>
-            <Text style={styles.featuredBulletItem}>
-              • <Text style={styles.featuredBulletKey}>Scheduled Date:</Text>{" "}
-              {formatDateDisplay(featuredRoute.collection_date || featuredRoute.date) || "Today"}
-            </Text>
-            <Text style={styles.featuredBulletItem}>
-              • <Text style={styles.featuredBulletKey}>Start Location:</Text>{" "}
-              {safeString(featuredRoute.start_location, "Dispatch Point")}
-            </Text>
-            <Text style={styles.featuredBulletItem}>
-              • <Text style={styles.featuredBulletKey}>End Location:</Text>{" "}
-              {safeString(featuredRoute.end_location, "Waste Disposal Facility")}
-            </Text>
-            <Text style={styles.featuredBulletItem}>
-              • <Text style={styles.featuredBulletKey}>Start Time:</Text>{" "}
-              {featuredRoute.start_time_formatted || formatTime12(featuredRoute.start_time)}
-            </Text>
-            <Text style={styles.featuredBulletItem}>
-              • <Text style={styles.featuredBulletKey}>Estimated Travel Time:</Text>{" "}
-              {safeString(featuredRoute.estimated_duration, "3 hours")}
-            </Text>
-            <Text style={styles.featuredBulletItem}>
-              • <Text style={styles.featuredBulletKey}>Estimated Arrival Time:</Text>{" "}
-              {featuredRoute.estimated_arrival_formatted ||
-                formatTime12(featuredRoute.estimated_arrival_time || featuredRoute.end_time)}
-            </Text>
-          </View>
+          {featuredRoute ? (
+            <View style={styles.featuredBulletsBox}>
+              <Text style={styles.featuredBulletItem}>
+                • <Text style={styles.featuredBulletKey}>Scheduled Date:</Text>{" "}
+                {formatDateDisplay(featuredRoute.collection_date || featuredRoute.date) || "Not specified"}
+              </Text>
+              <Text style={styles.featuredBulletItem}>
+                • <Text style={styles.featuredBulletKey}>Start Location:</Text>{" "}
+                {safeString(featuredRoute.start_location, "Not specified")}
+              </Text>
+              <Text style={styles.featuredBulletItem}>
+                • <Text style={styles.featuredBulletKey}>End Location:</Text>{" "}
+                {safeString(featuredRoute.end_location, "Not specified")}
+              </Text>
+              <Text style={styles.featuredBulletItem}>
+                • <Text style={styles.featuredBulletKey}>Start Time:</Text>{" "}
+                {featuredRoute.start_time_formatted || formatTime12(featuredRoute.start_time)}
+              </Text>
+              <Text style={styles.featuredBulletItem}>
+                • <Text style={styles.featuredBulletKey}>Estimated Travel Time:</Text>{" "}
+                {safeString(featuredRoute.estimated_duration, "Not specified")}
+              </Text>
+              <Text style={styles.featuredBulletItem}>
+                • <Text style={styles.featuredBulletKey}>Estimated Arrival Time:</Text>{" "}
+                {featuredRoute.estimated_arrival_formatted ||
+                  formatTime12(featuredRoute.estimated_arrival_time || featuredRoute.end_time)}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.featuredBulletsBox}>
+              <Text style={styles.featuredBulletItem}>
+                {loading
+                  ? "Loading live collection schedule from Super Admin..."
+                  : `No collection schedule has been assigned to ${selectedBarangayName} by Super Admin yet. Pull down to refresh for updates.`}
+              </Text>
+            </View>
+          )}
         </View>
 
         {/* ROUTE STATUS FILTER PILLS */}

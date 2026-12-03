@@ -102,9 +102,9 @@ export default function DriverDashboard() {
     assignedRoutes.find((r) => ["scheduled", "pending", "delayed"].includes(String(r.status || "").toLowerCase())) ||
     null;
 
-  const isRunActive =
-    Boolean(primarySchedule && ["ongoing", "in_progress"].includes(String(primarySchedule.status || "").toLowerCase())) ||
-    assignedTruck?.operating_status === "on_route";
+  const isRunActive = Boolean(
+    primarySchedule && ["ongoing", "in_progress"].includes(String(primarySchedule.status || "").toLowerCase())
+  );
 
   const showBannerMsg = (
     title: string,
@@ -528,7 +528,11 @@ export default function DriverDashboard() {
                             ]}
                           />
                           <Text style={styles.readyText}>
-                            {isRunActive ? "Collection In Progress — Tap to Open" : "Assigned by Super Admin"}
+                            {isRunActive && primarySchedule
+                              ? "Collection In Progress — Tap to Open"
+                              : primarySchedule
+                              ? "Assigned by Super Admin — Tap to Open"
+                              : "Assigned by Super Admin • Standby"}
                           </Text>
                         </View>
                       </View>

@@ -254,9 +254,7 @@ export default function DriverDashboard() {
         await loadDashboardData(true);
         if (pendingStartAfterSelect) {
           setPendingStartAfterSelect(false);
-          if (primarySchedule) {
-            router.push("/driver/collection" as any);
-          }
+          router.push("/driver/collection" as any);
         }
       } else {
         Alert.alert("Vehicle Selection Failed", res.message || "Could not assign this vehicle.");
@@ -267,6 +265,14 @@ export default function DriverDashboard() {
   };
 
   // --- Quick Actions ---
+  const handleRecordLog = async () => {
+    if (!assignedTruck) {
+      await openSelectVehicleModal(true);
+      return;
+    }
+    router.push("/driver/collection" as any);
+  };
+
   const handleStartRun = async () => {
     if (!assignedTruck) {
       await openSelectVehicleModal(true);
@@ -620,9 +626,9 @@ export default function DriverDashboard() {
               {/* DRIVER QUICK ACTIONS (6-Button Grid matching Reference Screen 1) */}
               <Text style={styles.sectionTitle}>Driver Quick Actions</Text>
               <View style={styles.actionsGrid}>
-                <TouchableOpacity style={styles.actionTile} onPress={() => setRecordModalVisible(true)}>
+                <TouchableOpacity style={[styles.actionTile, styles.actionTileHighlighted]} onPress={handleRecordLog}>
                   <View style={[styles.actionIconCircle, { backgroundColor: "#DCFCE7" }]}>
-                    <MaterialCommunityIcons name="clipboard-text-outline" size={20} color="#15803D" />
+                    <MaterialCommunityIcons name="plus-box" size={22} color="#15803D" />
                   </View>
                   <Text style={styles.actionLabel}>Record Log</Text>
                 </TouchableOpacity>
@@ -1079,6 +1085,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#E5EFE4",
     elevation: 1,
+  },
+  actionTileHighlighted: {
+    borderWidth: 1.5,
+    borderColor: "#16A34A",
+    backgroundColor: "#FAFFFB",
   },
   actionIconCircle: {
     width: 38,

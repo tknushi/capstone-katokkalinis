@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import InitialsAvatar from "../../components/InitialsAvatar";
 import DriverHotbar from "../../components/DriverHotbar";
+import DriverReportIssueModal from "../../components/DriverReportIssueModal";
 import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
 import VehicleIllustration from "../../components/VehicleIllustration";
@@ -772,42 +773,24 @@ export default function DriverDashboard() {
           </View>
         </Modal>
 
-        {/* REPORT ISSUE MODAL */}
-        <Modal visible={issueModalVisible} transparent animationType="fade" onRequestClose={() => setIssueModalVisible(false)}>
-          <View style={styles.centeredModalOverlay}>
-            <View style={styles.floatingModalCard}>
-              <View style={styles.modalHeaderRow}>
-                <Text style={styles.modalTitle}>Report Issue</Text>
-                <TouchableOpacity onPress={() => setIssueModalVisible(false)}>
-                  <MaterialCommunityIcons name="close" size={20} color="#4B5563" />
-                </TouchableOpacity>
-              </View>
-              <Text style={styles.inputLabel}>Issue Type</Text>
-              <View style={styles.pillRow}>
-                {["Vehicle Breakdown", "Road Blocked", "Full Capacity", "Other"].map((cat) => (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[styles.choicePill, issueCategory === cat && styles.choicePillActive]}
-                    onPress={() => setIssueCategory(cat)}
-                  >
-                    <Text style={[styles.choicePillText, issueCategory === cat && styles.choicePillTextActive]}>{cat}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-              <Text style={styles.inputLabel}>Details *</Text>
-              <TextInput
-                style={[styles.textInput, { height: 76, textAlignVertical: "top" }]}
-                multiline
-                placeholder="Describe the issue..."
-                value={issueDescription}
-                onChangeText={setIssueDescription}
-              />
-              <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: "#DC2626" }]} onPress={handleSubmitIssue} disabled={submittingIssue}>
-                <Text style={styles.confirmBtnText}>{submittingIssue ? "Submitting..." : "Submit Issue"}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </Modal>
+        {/* REPORT ISSUE MODAL (Camera & Photo Evidence via POST /api/reports multipart/form-data) */}
+        <DriverReportIssueModal
+          visible={issueModalVisible}
+          onClose={() => setIssueModalVisible(false)}
+          routeId={primarySchedule?.id ? Number(primarySchedule.id) : null}
+          routeName={primarySchedule?.route_name || null}
+          barangayId={primarySchedule?.barangay_id ? Number(primarySchedule.barangay_id) : null}
+          barangayName={assignedBarangayLabel !== "Unassigned" ? assignedBarangayLabel : null}
+          locationLabel={assignedBarangayLabel !== "Unassigned" ? assignedBarangayLabel : null}
+          onSubmitted={() => {
+            showBannerMsg(
+              "Issue Reported",
+              "Your operational issue report and evidence have been sent to Super Admin.",
+              "warning"
+            );
+            loadDashboardData(true);
+          }}
+        />
 
         {/* BOTTOM NAVIGATION: Route | Collection | Profile */}
         <DriverHotbar activeTab="collection" />

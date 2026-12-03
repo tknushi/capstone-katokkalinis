@@ -565,5 +565,88 @@ export async function reportDriverRouteEmergency(
   }
 }
 
+export interface DriverIssuePhotoAttachment {
+  uri: string;
+  fileName: string;
+  mimeType: string;
+  fileSize?: number;
+  webFile?: File;
+}
+
+export interface DriverIssueReportPayload {
+  title: string;
+  category: string;
+  description: string;
+  collection_route_id?: number;
+  barangay_id?: number;
+  barangay_name?: string;
+  location?: string;
+  photo?: DriverIssuePhotoAttachment | null;
+}
+
+/**
+ * Submit a Driver operational issue report with optional real photo evidence
+ * using multipart/form-data to Laravel's POST /api/reports endpoint.
+ */
+export async function submitDriverIssueReport(
+  payload: DriverIssueReportPayload
+): Promise<{ success: boolean; report?: any; status?: number; message?: string; errors?: any }> {
+  try {
+    const formData = new FormData();
+    formData.append("title", payload.title);
+    formData.append("category", payload.category);
+    formData.append("description", payload.description);
+    if (payload.collection_route_id) {
+      formData.append("collection_route_id", String(payload.collection_route_id));
+    }
+    if (payload.barangay_id) {
+      formData.append("barangay_id", String(payload.barangay_id));
+    }
+    if (payload.barangay_name) {
+      formData.append("barangay_name", payload.barangay_name);
+    }
+    if (payload.location) {
+      formData.append("location", payload.location);
+    }
+
+    if (payload.photo) {
+      if (payload.photo.webFile) {
+        formData.append("image", payload.photo.webFile, payload.photo.fileName);
+      } else {
+        formData.append("image", {
+          uri: payload.photo.uri,
+          name: payload.photo.fileName || `driver_evidence_${Date.now()}.jpg`,
+          type: payload.photo.mimeType || "image/jpeg",
+        } as any);
+      }
+    }
+
+    const res = await apiRequest("/reports", {
+      method: "POST",
+      body: formData as any,
+    });
+
+    if (res?.success) {
+      return { success: true, report: res.report, message: res.message };
+    }
+    const firstFieldError =
+      res?.errors && typeof res.errors === "object"
+        ? Object.values(res.errors).flat().find(Boolean)
+        : null;
+    return {
+      success: false,
+      status: res?.status,
+      message: String(firstFieldError || res?.message || "Failed to submit issue report."),
+      errors: res?.errors,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      status: err?.status,
+      message: err?.message || "Upload failed. Please check your connection and try again.",
+    };
+  }
+}
+
 
 

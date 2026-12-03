@@ -1031,12 +1031,20 @@
             const rawStatus = (item.status || 'pending').toLowerCase();
             const validStatus = ['pending', 'reviewed', 'resolved', 'rejected'].includes(rawStatus) ? rawStatus : 'pending';
 
+            const linkedRoute = item.collection_route || item.collectionRoute || null;
+            const linkedRouteLabel = linkedRoute
+                ? `Route #${linkedRoute.id}${linkedRoute.route_name ? ` · ${linkedRoute.route_name}` : ''}${linkedRoute.collection_date ? ` (${String(linkedRoute.collection_date).substring(0, 10)})` : ''}`
+                : '';
+
             return {
                 id: Number(item.id),
                 title: (item.title || 'Untitled Incident Report').trim(),
+                category: (item.category || '').trim(),
                 description: (item.description || '').trim(),
                 barangay_id: item.barangay_id || (item.barangay && item.barangay.id) || null,
                 barangay_name: barangayName,
+                collection_route_id: item.collection_route_id || (linkedRoute && linkedRoute.id) || null,
+                collection_route_label: linkedRouteLabel,
                 location: cleanLocation,
                 status: validStatus,
                 admin_notes: (item.admin_notes || '').trim(),
@@ -1478,6 +1486,18 @@
                         <span class="reports-detail-label">Specific Location</span>
                         <span class="reports-detail-value">${safeHtml(r.location || 'Not specified')}</span>
                     </div>
+                    ${r.category ? `
+                        <div class="reports-detail-item">
+                            <span class="reports-detail-label">Category</span>
+                            <span class="reports-detail-value">${safeHtml(r.category)}</span>
+                        </div>
+                    ` : ''}
+                    ${r.collection_route_label ? `
+                        <div class="reports-detail-item">
+                            <span class="reports-detail-label">Collection Route / Schedule</span>
+                            <span class="reports-detail-value">${safeHtml(r.collection_route_label)}</span>
+                        </div>
+                    ` : ''}
                     <div class="reports-detail-item full">
                         <span class="reports-detail-label">Description</span>
                         <span class="reports-detail-value">${safeHtml(r.description || 'No description provided.')}</span>

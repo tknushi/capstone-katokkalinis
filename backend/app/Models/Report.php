@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\URL;
 
 class Report extends Model
 {
@@ -13,7 +14,9 @@ class Report extends Model
     protected $fillable = [
         'user_id',
         'barangay_id',
+        'collection_route_id',
         'title',
+        'category',
         'description',
         'image',
         'location',
@@ -35,6 +38,17 @@ class Report extends Model
     public function getImageUrlAttribute(): ?string
     {
         if (!$this->image) {
+            return null;
+        }
+
+        if (str_starts_with($this->image, 'private:')) {
+            if ($this->id) {
+                return URL::temporarySignedRoute(
+                    'api.reports.evidence',
+                    now()->addMinutes(30),
+                    ['id' => $this->id]
+                );
+            }
             return null;
         }
 
@@ -65,5 +79,10 @@ class Report extends Model
     public function barangay(): BelongsTo
     {
         return $this->belongsTo(Barangay::class);
+    }
+
+    public function collectionRoute(): BelongsTo
+    {
+        return $this->belongsTo(CollectionRoute::class);
     }
 }

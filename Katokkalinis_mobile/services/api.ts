@@ -312,10 +312,14 @@ export async function apiRequest(
 
   const runRequest = (async () => {
     try {
+      const isFormData =
+        typeof FormData !== "undefined" && fetchOptions.body instanceof FormData;
       const requestInit: RequestInit = {
         ...fetchOptions,
         headers: {
-          ...(!isReadMethod || fetchOptions.body ? { "Content-Type": "application/json" } : {}),
+          ...((!isReadMethod || fetchOptions.body) && !isFormData
+            ? { "Content-Type": "application/json" }
+            : {}),
           Accept: "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
           ...(fetchOptions.headers || {}),

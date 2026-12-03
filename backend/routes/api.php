@@ -60,6 +60,9 @@ Route::get('/schedules', [ScheduleController::class, 'index']);
 Route::get('/schedules/next', [ScheduleController::class, 'next']);
 Route::get('/schedules/{id}', [ScheduleController::class, 'show']);
 
+// Authorized Report Evidence Image Streaming (requires valid signed URL or Sanctum Bearer token)
+Route::get('/reports/{id}/evidence', [ReportController::class, 'evidence'])->name('api.reports.evidence');
+
 
 /*
 |--------------------------------------------------------------------------

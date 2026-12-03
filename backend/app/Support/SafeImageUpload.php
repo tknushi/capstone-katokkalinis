@@ -58,6 +58,89 @@ class SafeImageUpload
     }
 
     /**
+     * Validate and store an uploaded image file in Laravel's private local storage disk
+     * so it is never exposed publicly without authorization checks.
+     *
+     * @throws ValidationException
+     */
+    public static function storePrivateUploadedFile(UploadedFile $file, string $directory, string $prefix, string $fieldName = 'image'): string
+    {
+        if (!$file->isValid()) {
+            throw ValidationException::withMessages([
+                $fieldName => ['The uploaded file is corrupted or incomplete.'],
+            ]);
+        }
+
+        if ($file->getSize() > self::MAX_BYTES) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Image file must not exceed 5 MB.'],
+            ]);
+        }
+
+        $realMime = $file->getMimeType();
+        if (!$realMime || !isset(self::ALLOWED_MIMES[$realMime])) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Only JPEG, PNG, and WEBP images are allowed.'],
+            ]);
+        }
+
+        $contents = @file_get_contents($file->getRealPath());
+        if ($contents === false || @getimagesizefromstring($contents) === false) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Uploaded file is not a valid image.'],
+            ]);
+        }
+
+        $ext = self::ALLOWED_MIMES[$realMime];
+        $fileName = $prefix . '_' . time() . '_' . Str::random(10) . '.' . $ext;
+        $path = $file->storeAs($directory, $fileName, 'local');
+
+        return 'private:' . $path;
+    }
+
+    /**
+     * Validate and store a base64 data:image/... string in private local storage.
+     *
+     * @throws ValidationException
+     */
+    public static function storePrivateBase64Image(string $rawDataUri, string $directory, string $prefix, string $fieldName = 'image'): string
+    {
+        if (!preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $rawDataUri)) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Only JPEG, PNG, and WEBP base64 images are allowed.'],
+            ]);
+        }
+
+        $base64Data = substr($rawDataUri, strpos($rawDataUri, ',') + 1);
+        $decoded = base64_decode($base64Data, true);
+
+        if ($decoded === false || strlen($decoded) === 0) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Invalid base64 image payload.'],
+            ]);
+        }
+
+        if (strlen($decoded) > self::MAX_BYTES) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Image payload must not exceed 5 MB.'],
+            ]);
+        }
+
+        $imgInfo = @getimagesizefromstring($decoded);
+        if ($imgInfo === false || empty($imgInfo['mime']) || !isset(self::ALLOWED_MIMES[$imgInfo['mime']])) {
+            throw ValidationException::withMessages([
+                $fieldName => ['Decoded image data is invalid or uses an unsupported image format.'],
+            ]);
+        }
+
+        $ext = self::ALLOWED_MIMES[$imgInfo['mime']];
+        $fileName = $prefix . '_' . time() . '_' . Str::random(10) . '.' . $ext;
+        Storage::disk('local')->put($directory . '/' . $fileName, $decoded);
+
+        return 'private:' . $directory . '/' . $fileName;
+    }
+
+    /**
      * Validate and store a base64 data:image/... string safely.
      *
      * @throws ValidationException

@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\CollectionRoute;
 use App\Models\Report;
 use App\Support\SafeImageUpload;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
@@ -24,6 +26,7 @@ class ReportController extends Controller
             'user:id,name,email,avatar,role_avatars',
             'user.roles:id,name',
             'barangay:id,name',
+            'collectionRoute:id,route_name,collection_date,start_time,barangay_id',
         ])->latest();
 
         /*
@@ -121,8 +124,9 @@ class ReportController extends Controller
             'category' => 'nullable|string|max:100',
             'description' => 'required|string',
             'location' => 'nullable|string|max:255',
-            'barangay_id' => 'required_without:barangay_name|nullable|exists:barangays,id',
-            'barangay_name' => 'required_without:barangay_id|nullable|string|max:120',
+            'collection_route_id' => 'nullable|integer|exists:collection_routes,id',
+            'barangay_id' => 'required_without_all:barangay_name,collection_route_id|nullable|exists:barangays,id',
+            'barangay_name' => 'required_without_all:barangay_id,collection_route_id|nullable|string|max:120',
             'latitude' => 'nullable|numeric',
             'longitude' => 'nullable|numeric',
             'image' => 'nullable',
@@ -138,17 +142,39 @@ class ReportController extends Controller
             ], 422);
         }
 
+        // Prevent accidental duplicate submissions within 60 seconds
+        $authUser = $request->user();
+        $cleanTitle = trim((string) $request->input('title'));
+        $cleanDesc = trim((string) $request->input('description'));
+        $routeId = $request->filled('collection_route_id') ? (int) $request->input('collection_route_id') : null;
+
+        if ($authUser) {
+            $duplicateQuery = Report::where('user_id', $authUser->id)
+                ->where('title', $cleanTitle)
+                ->where('description', $cleanDesc)
+                ->where('created_at', '>=', now()->subSeconds(60));
+            if ($routeId !== null) {
+                $duplicateQuery->where('collection_route_id', $routeId);
+            }
+            if ($duplicateQuery->exists()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'A duplicate report was already submitted recently. Please wait before submitting again.',
+                ], 409);
+            }
+        }
+
         $imagePath = null;
         try {
             if ($request->hasFile('image')) {
-                $imagePath = SafeImageUpload::storeUploadedFile($request->file('image'), 'reports', 'report', 'image');
+                $imagePath = SafeImageUpload::storePrivateUploadedFile($request->file('image'), 'reports', 'report', 'image');
             } elseif ($request->hasFile('photo')) {
-                $imagePath = SafeImageUpload::storeUploadedFile($request->file('photo'), 'reports', 'report', 'photo');
+                $imagePath = SafeImageUpload::storePrivateUploadedFile($request->file('photo'), 'reports', 'report', 'photo');
             } else {
-                $rawImage = $request->input('image') ?? $request->input('image_url');
+                $rawImage = $request->input('image') ?? $request->input('photo') ?? $request->input('image_url');
                 if (is_string($rawImage) && trim($rawImage) !== '') {
                     if (str_starts_with(trim($rawImage), 'data:image/')) {
-                        $imagePath = SafeImageUpload::storeBase64Image($rawImage, 'reports', 'report', 'image');
+                        $imagePath = SafeImageUpload::storePrivateBase64Image($rawImage, 'reports', 'report', 'image');
                     } else {
                         $sanitizedUrl = SafeImageUpload::sanitizeImageUrl($rawImage);
                         if ($sanitizedUrl === null) {
@@ -165,12 +191,18 @@ class ReportController extends Controller
         } catch (ValidationException $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid image upload.',
+                'message' => collect($e->errors())->flatten()->first() ?: 'Invalid image upload.',
                 'errors' => $e->errors(),
             ], 422);
         }
 
         $resolvedBarangayId = $request->barangay_id;
+        if (!$resolvedBarangayId && $routeId) {
+            $linkedRoute = CollectionRoute::find($routeId);
+            if ($linkedRoute && $linkedRoute->barangay_id) {
+                $resolvedBarangayId = $linkedRoute->barangay_id;
+            }
+        }
         if (!$resolvedBarangayId && $request->filled('barangay_name')) {
             $cleanBrgyName = preg_replace('/\s+/', ' ', trim((string) $request->input('barangay_name')));
             $existingBrgy = \App\Models\Barangay::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($cleanBrgyName)])->first();
@@ -200,10 +232,12 @@ class ReportController extends Controller
         }
 
         $report = Report::create([
-            'user_id' => $request->user() ? $request->user()->id : null,
+            'user_id' => $authUser ? $authUser->id : null,
             'barangay_id' => $resolvedBarangayId,
-            'title' => $request->title,
-            'description' => $request->description,
+            'collection_route_id' => $routeId,
+            'title' => $cleanTitle,
+            'category' => $request->filled('category') ? trim((string) $request->input('category')) : null,
+            'description' => $cleanDesc,
             'location' => $request->location,
             'latitude' => $request->latitude,
             'longitude' => $request->longitude,
@@ -213,7 +247,9 @@ class ReportController extends Controller
 
         $report->load([
             'user:id,name,email,avatar',
+            'user.roles:id,name',
             'barangay:id,name',
+            'collectionRoute:id,route_name,collection_date,start_time,barangay_id',
         ]);
 
         ActivityLog::record(
@@ -241,7 +277,9 @@ class ReportController extends Controller
     {
         $report = Report::with([
             'user:id,name,email,avatar',
+            'user.roles:id,name',
             'barangay:id,name',
+            'collectionRoute:id,route_name,collection_date,start_time,barangay_id',
         ])->find($id);
 
         if (!$report) {
@@ -255,6 +293,87 @@ class ReportController extends Controller
             'success' => true,
             'report' => $report,
         ]);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | STREAM AUTHORIZED REPORT EVIDENCE IMAGE
+    |--------------------------------------------------------------------------
+    | Serves privately stored report evidence images ONLY when authorized via:
+    | 1) Valid short-lived cryptographic signed URL generated for an authenticated caller, OR
+    | 2) Valid Sanctum Bearer token belonging to an Admin/Super Admin or the reporting user.
+    |--------------------------------------------------------------------------
+    */
+
+    public function evidence(Request $request, $id)
+    {
+        $report = Report::find($id);
+        if (!$report || !$report->image) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Evidence image not found.',
+            ], 404);
+        }
+
+        $isSigned = $request->hasValidSignature();
+        if (!$isSigned) {
+            $user = auth('sanctum')->user();
+            if (!$user) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Unauthenticated.',
+                ], 401);
+            }
+
+            $roles = $user->roles()->pluck('name')->map(fn ($r) => strtolower((string) $r))->all();
+            $isAdmin = count(array_intersect($roles, ['super_admin', 'admin', 'barangay_admin'])) > 0;
+            $isOwner = (int) ($report->user_id ?? 0) === (int) $user->id;
+
+            if (!$isAdmin && !$isOwner) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You are not authorized to view this report evidence.',
+                ], 403);
+            }
+        }
+
+        $rawPath = (string) $report->image;
+        if (str_starts_with($rawPath, 'private:')) {
+            $relPath = substr($rawPath, strlen('private:'));
+            if (!Storage::disk('local')->exists($relPath)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Evidence image file is missing from storage.',
+                ], 404);
+            }
+            $mime = Storage::disk('local')->mimeType($relPath) ?: 'image/jpeg';
+            return response(Storage::disk('local')->get($relPath), 200, [
+                'Content-Type' => $mime,
+                'Cache-Control' => 'private, max-age=300',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
+        if (str_starts_with($rawPath, '/storage/')) {
+            $relPath = substr($rawPath, strlen('/storage/'));
+            if (!Storage::disk('public')->exists($relPath)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Evidence image file is missing from storage.',
+                ], 404);
+            }
+            $mime = Storage::disk('public')->mimeType($relPath) ?: 'image/jpeg';
+            return response(Storage::disk('public')->get($relPath), 200, [
+                'Content-Type' => $mime,
+                'Cache-Control' => 'private, max-age=300',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'Evidence image is not stored locally.',
+        ], 404);
     }
 
 

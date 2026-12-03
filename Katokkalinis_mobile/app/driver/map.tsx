@@ -3,6 +3,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Platform,
   RefreshControl,
   ScrollView,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { WebView } from "react-native-webview";
 import DriverHotbar from "../../components/DriverHotbar";
 import KatokLogo from "../../components/KatokLogo";
 import TopNotificationBanner from "../../components/TopNotificationBanner";
@@ -131,11 +133,20 @@ export default function DriverRouteMapScreen() {
   useFocusEffect(
     useCallback(() => {
       loadRouteData(false);
+      const syncTimer = setInterval(() => {
+        if (AppState.currentState === "active") {
+          loadRouteData(true);
+        }
+      }, 30000);
+      return () => clearInterval(syncTimer);
     }, [loadRouteData])
   );
 
   const activeRoute = schedules[selectedIdx] || null;
   const stops = useMemo(() => normalizeStops(activeRoute), [activeRoute]);
+  const badge = getStatusBadgeColors(activeRoute?.status || "scheduled");
+  const barangayLabel =
+    activeRoute?.barangay_name || activeRoute?.barangay?.name || activeRoute?.route_name || "Unassigned";
 
   const coords = useMemo(() => {
     const lat = Number(
@@ -154,16 +165,69 @@ export default function DriverRouteMapScreen() {
     return null;
   }, [activeRoute]);
 
-  const osmEmbedUrl = useMemo(() => {
+  const leafletHtml = useMemo(() => {
     if (!coords) return null;
-    const d = 0.012;
-    const bbox = `${(coords.lng - d).toFixed(6)},${(coords.lat - d).toFixed(6)},${(coords.lng + d).toFixed(6)},${(coords.lat + d).toFixed(6)}`;
-    return `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coords.lat.toFixed(6)},${coords.lng.toFixed(6)}`;
-  }, [coords]);
+    const safeBarangay = JSON.stringify(barangayLabel);
+    const safeStart = JSON.stringify(activeRoute?.start_location || "CLENRO Central Depot");
+    const safeEnd = JSON.stringify(activeRoute?.end_location || "Sanitary Landfill (Pagalungan)");
+    return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    html, body, #map { margin: 0; padding: 0; width: 100%; height: 100%; font-family: system-ui, -apple-system, sans-serif; }
+    .pin { width: 26px; height: 26px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); }
+    .pin-depot { background: #15803D; }
+    .pin-brgy { background: #2E7D32; width: 30px; height: 30px; font-size: 13px; }
+    .pin-end { background: #1D4ED8; }
+    .osrm-pill { position: absolute; bottom: 8px; left: 8px; z-index: 999; background: rgba(255,255,255,0.94); color: #166534; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; border: 1px solid #BBF7D0; box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div id="status" class="osrm-pill">Loading OSRM route...</div>
+  <script>
+    const depot = [8.4810, 124.6498];
+    const brgy = [${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}];
+    const landfill = [8.4190, 124.5970];
+    const map = L.map('map', { zoomControl: true }).setView(brgy, 13);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(map);
 
-  const badge = getStatusBadgeColors(activeRoute?.status || "scheduled");
-  const barangayLabel =
-    activeRoute?.barangay_name || activeRoute?.barangay?.name || activeRoute?.route_name || "Unassigned";
+    const makeIcon = (cls, txt) => L.divIcon({ className: '', html: '<div class="pin ' + cls + '">' + txt + '</div>', iconSize: [28, 28], iconAnchor: [14, 14] });
+    L.marker(depot, { icon: makeIcon('pin-depot', 'D') }).addTo(map).bindPopup('<b>Start:</b> ' + ${safeStart});
+    L.marker(brgy, { icon: makeIcon('pin-brgy', '1') }).addTo(map).bindPopup('<b>Assigned Area:</b> ' + ${safeBarangay}).openPopup();
+    L.marker(landfill, { icon: makeIcon('pin-end', 'L') }).addTo(map).bindPopup('<b>Destination:</b> ' + ${safeEnd});
+
+    const pts = [depot, brgy, landfill];
+    const osrmCoords = pts.map(p => p[1] + ',' + p[0]).join(';');
+    fetch('https://router.project-osrm.org/route/v1/driving/' + osrmCoords + '?overview=full&geometries=geojson')
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.routes && data.routes[0] && data.routes[0].geometry) {
+          const latlngs = data.routes[0].geometry.coordinates.map(c => [c[1], c[0]]);
+          const line = L.polyline(latlngs, { color: '#16A34A', weight: 5, opacity: 0.9 }).addTo(map);
+          map.fitBounds(line.getBounds(), { padding: [26, 26] });
+          const km = (data.routes[0].distance / 1000).toFixed(1);
+          document.getElementById('status').textContent = 'Leaflet + OSRM Route (' + km + ' km)';
+        } else {
+          throw new Error('No route');
+        }
+      })
+      .catch(() => {
+        const line = L.polyline(pts, { color: '#16A34A', weight: 4, dashArray: '6, 6' }).addTo(map);
+        map.fitBounds(line.getBounds(), { padding: [26, 26] });
+        document.getElementById('status').textContent = 'Leaflet Route Preview';
+      });
+  </script>
+</body>
+</html>`;
+  }, [coords, barangayLabel, activeRoute?.start_location, activeRoute?.end_location]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -308,12 +372,12 @@ export default function DriverRouteMapScreen() {
                 </View>
               </View>
 
-              {/* ROUTE MAP PREVIEW */}
+              {/* LEAFLET + OSRM ROUTE MAP (Synced with Super Admin Dispatch) */}
               <View style={styles.card}>
                 <View style={styles.rowBetween}>
                   <View style={styles.titleIconRow}>
                     <MaterialCommunityIcons name="map-outline" size={18} color="#2E7D32" />
-                    <Text style={styles.cardTitle}>Collection Location Map</Text>
+                    <Text style={styles.cardTitle}>Assigned Route Map (Leaflet)</Text>
                   </View>
                   {coords && (
                     <Text style={styles.coordChip}>
@@ -322,28 +386,37 @@ export default function DriverRouteMapScreen() {
                   )}
                 </View>
 
-                {Platform.OS === "web" && osmEmbedUrl ? (
-                  <View style={styles.mapFrameWrap}>
-                    {React.createElement("iframe", {
-                      src: osmEmbedUrl,
-                      title: `Map for ${barangayLabel}`,
-                      style: {
-                        width: "100%",
-                        height: 220,
-                        border: 0,
-                        borderRadius: 12,
-                      },
-                      loading: "lazy",
-                    })}
-                  </View>
+                {leafletHtml ? (
+                  Platform.OS === "web" ? (
+                    <View style={styles.mapFrameWrap}>
+                      {React.createElement("iframe", {
+                        srcDoc: leafletHtml,
+                        title: `Leaflet Route Map for ${barangayLabel}`,
+                        style: {
+                          width: "100%",
+                          height: 250,
+                          border: 0,
+                          borderRadius: 12,
+                        },
+                      })}
+                    </View>
+                  ) : (
+                    <View style={[styles.mapFrameWrap, { height: 250 }]}>
+                      <WebView
+                        originWhitelist={["*"]}
+                        source={{ html: leafletHtml }}
+                        style={{ flex: 1 }}
+                        javaScriptEnabled
+                        domStorageEnabled
+                      />
+                    </View>
+                  )
                 ) : (
                   <View style={styles.nativeMapPlaceholder}>
                     <MaterialCommunityIcons name="map-marker-radius" size={32} color="#2E7D32" />
                     <Text style={styles.nativeMapTitle}>{barangayLabel}</Text>
                     <Text style={styles.nativeMapSub}>
-                      {coords
-                        ? `Coordinates: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`
-                        : "Coordinates not yet configured for this barangay."}
+                      Coordinates not yet configured for this barangay.
                     </Text>
                   </View>
                 )}

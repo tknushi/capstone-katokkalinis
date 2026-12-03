@@ -210,9 +210,10 @@ export default function DriverDashboard() {
       loadNotifCount();
       const timer = setInterval(() => {
         if (AppState.currentState === "active") {
+          loadDashboardData(true);
           loadNotifCount();
         }
-      }, 45000);
+      }, 30000);
       return () => clearInterval(timer);
     }, [loadUserProfile, loadDashboardData, loadNotifCount])
   );

@@ -6,6 +6,7 @@ import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   LayoutChangeEvent,
   Modal,
   Platform,
@@ -89,7 +90,7 @@ export default function DriverActiveCollectionScreen() {
         if (live.snapshot.name) setDriverName(live.snapshot.name);
         setAvatarUri(live.snapshot.avatarUri ?? null);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   const loadActiveData = useCallback(async (isRefresh = false) => {
@@ -140,6 +141,12 @@ export default function DriverActiveCollectionScreen() {
     useCallback(() => {
       loadProfile();
       loadActiveData(false);
+      const syncTimer = setInterval(() => {
+        if (AppState.currentState === "active") {
+          loadActiveData(true);
+        }
+      }, 30000);
+      return () => clearInterval(syncTimer);
     }, [loadProfile, loadActiveData])
   );
 
@@ -155,8 +162,8 @@ export default function DriverActiveCollectionScreen() {
     currentIdx > 0
       ? rawStops[currentIdx - 1]
       : currentIdx === -1 && totalStops > 0
-      ? rawStops[totalStops - 1]
-      : null;
+        ? rawStops[totalStops - 1]
+        : null;
   const nextStop = currentIdx >= 0 && currentIdx + 1 < totalStops ? rawStops[currentIdx + 1] : null;
 
   const routeStatusLower = String(activeRoute?.status || "").toLowerCase();
@@ -193,7 +200,7 @@ export default function DriverActiveCollectionScreen() {
     try {
       const res = await updateDriverGarbageCapacity(sliderPercent, assignedTruck.truck_id);
       if (res.success) {
-        try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+        try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
         setCapacityModalVisible(false);
         setBanner({
           visible: true,
@@ -240,7 +247,7 @@ export default function DriverActiveCollectionScreen() {
           completed: true,
         });
         if (res.success) {
-          try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+          try { await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
           setBanner({
             visible: true,
             title: "Stop Completed",
@@ -523,8 +530,8 @@ export default function DriverActiveCollectionScreen() {
                               isCompleted
                                 ? styles.stopDotDone
                                 : isCurrent
-                                ? styles.stopDotCurrent
-                                : styles.stopDotUpcoming,
+                                  ? styles.stopDotCurrent
+                                  : styles.stopDotUpcoming,
                             ]}
                           >
                             {isCompleted ? (
@@ -549,8 +556,8 @@ export default function DriverActiveCollectionScreen() {
                               isCompleted
                                 ? { backgroundColor: "#DCFCE7" }
                                 : isCurrent
-                                ? { backgroundColor: "#FEF3C7" }
-                                : { backgroundColor: "#F3F4F6" },
+                                  ? { backgroundColor: "#FEF3C7" }
+                                  : { backgroundColor: "#F3F4F6" },
                             ]}
                           >
                             <Text
@@ -559,8 +566,8 @@ export default function DriverActiveCollectionScreen() {
                                 isCompleted
                                   ? { color: "#15803D" }
                                   : isCurrent
-                                  ? { color: "#B45309" }
-                                  : { color: "#6B7280" },
+                                    ? { color: "#B45309" }
+                                    : { color: "#6B7280" },
                               ]}
                             >
                               {isCompleted ? "Completed" : isCurrent ? "Collecting" : "Upcoming"}
